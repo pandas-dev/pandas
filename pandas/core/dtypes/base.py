@@ -512,7 +512,7 @@ class ExtensionDtype:
 class StorageExtensionDtype(ExtensionDtype):
     """ExtensionDtype that may be backed by more than one implementation."""
 
-    name: str
+    name: str  # pyrefly: ignore[uninitialized-instance-variable]
     _metadata = ("storage",)
 
     def __init__(self, storage: str) -> None:

@@ -119,7 +119,7 @@ class PandasChangeWarning(Warning):
 
     @classmethod
     @abc.abstractmethod
-    def version(cls) -> str:
+    def version(cls) -> str:  # pyrefly: ignore[invalid-abstract-method]
         """Version where change will be enforced."""
 
 
@@ -533,7 +533,7 @@ class AbstractMethodError(NotImplementedError):
     AbstractMethodError: This classmethod must be defined in the concrete class Foo
     """
 
-    def __init__(
+    def __init__(  # pyrefly: ignore[missing-super-call]
         self, class_instance: type | object, methodtype: str = "method"
     ) -> None:
         types = {"method", "classmethod", "staticmethod", "property"}

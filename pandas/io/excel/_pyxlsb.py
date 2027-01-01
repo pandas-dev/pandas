@@ -1,4 +1,3 @@
-# pyright: reportMissingImports=false
 from __future__ import annotations
 
 from typing import (
@@ -114,9 +113,9 @@ class PyxlsbReader(BaseExcelReader["Workbook"]):
             else:
                 return float(cell.v)
 
-        return cell.v
+        return cell.v  # pyrefly: ignore[no-any-return-explicit]
 
-    def get_sheet_data(
+    def get_sheet_data(  # pyrefly: ignore[bad-override-param-name]
         self,
         sheet: Worksheet,
         file_rows_needed: int | None = None,

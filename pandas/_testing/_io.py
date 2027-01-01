@@ -70,7 +70,7 @@ def round_trip_pathlib(
     """
     writer(tmp_path)
     obj = reader(tmp_path)
-    return obj
+    return obj  # pyrefly: ignore[no-any-return-explicit]
 
 
 def write_to_compressed(
@@ -131,5 +131,5 @@ def write_to_compressed(
     # error: No overload variant of "BZ2File" matches argument types "str", "str"
     # error: Argument "mode" to "TarFile" has incompatible type "str";
     #  expected "Literal['r', 'a', 'w', 'x']
-    with compress_method(path, mode=mode) as f:  # type: ignore[call-overload, arg-type]
+    with compress_method(path, mode=mode) as f:  # type: ignore[call-overload, arg-type]  # pyrefly: ignore[bad-argument-type, no-matching-overload]
         getattr(f, method)(*args)

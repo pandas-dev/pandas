@@ -179,7 +179,7 @@ Float64Dtype()
 @set_module("pandas")
 class Float32Dtype(FloatingDtype):
     type = np.float32
-    name: ClassVar[str] = "Float32"
+    name: ClassVar[str] = "Float32"  # pyrefly: ignore[bad-override]
     __doc__ = _dtype_docstring.format(dtype="float32")
 
 
@@ -187,7 +187,7 @@ class Float32Dtype(FloatingDtype):
 @set_module("pandas")
 class Float64Dtype(FloatingDtype):
     type = np.float64
-    name: ClassVar[str] = "Float64"
+    name: ClassVar[str] = "Float64"  # pyrefly: ignore[bad-override]
     __doc__ = _dtype_docstring.format(dtype="float64")
 
 

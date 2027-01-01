@@ -141,7 +141,7 @@ def _unpack_zerodim_and_defer(method: F, name: str) -> F:
 
     # error: Incompatible return value type (got "Callable[[Any, Any], Any]",
     # expected "F")
-    return new_method  # type: ignore[return-value]
+    return new_method  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
 
 
 def get_op_result_name(left, right):

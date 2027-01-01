@@ -450,13 +450,13 @@ class SQLDatabase(PandasSQL):
                 # Type[str], Type[float], Type[int], Type[complex], Type[bool],
                 # Type[object]]]]"; expected type "Union[ExtensionDtype, str,
                 # dtype[Any], Type[object]]"
-                dtype = dict.fromkeys(frame, dtype)  # type: ignore[arg-type]
+                dtype = dict.fromkeys(frame, dtype)  # type: ignore[arg-type]  # pyrefly: ignore[bad-assignment]
             else:
                 dtype = cast("Mapping[Hashable, Any]", dtype)
 
             from sqlalchemy.types import TypeEngine
 
-            for col, my_type in dtype.items():
+            for col, my_type in dtype.items():  # pyrefly: ignore[missing-attribute]
                 if isinstance(my_type, type) and issubclass(my_type, TypeEngine):
                     pass
                 elif isinstance(my_type, TypeEngine):
@@ -605,7 +605,7 @@ class SQLDatabase(PandasSQL):
         from sqlalchemy import inspect as sqlalchemy_inspect
 
         insp = sqlalchemy_inspect(self.con)
-        return insp.has_table(name, schema or self.meta.schema)
+        return insp.has_table(name, schema or self.meta.schema)  # pyrefly: ignore[no-any-return-implicit]
 
     def get_table(self, table_name: str, schema: str | None = None) -> Table:
         from sqlalchemy import (
@@ -659,4 +659,4 @@ class SQLDatabase(PandasSQL):
             dtype=dtype,
             schema=schema,
         )
-        return str(table.sql_schema())
+        return str(table.sql_schema())  # pyrefly: ignore[unnecessary-type-conversion]

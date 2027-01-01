@@ -63,7 +63,7 @@ def scatter_matrix(
 
     boundaries_list = []
     for a in df.columns:
-        values = df[a].values[mask[a].values]
+        values = df[a].values[mask[a].values]  # pyrefly: ignore[bad-index]
         rmin_, rmax_ = np.min(values), np.max(values)
         rdelta_ext = (rmax_ - rmin_) * range_padding / 2
         boundaries_list.append((rmin_ - rdelta_ext, rmax_ + rdelta_ext))
@@ -81,7 +81,7 @@ def scatter_matrix(
                 elif diagonal in ("kde", "density"):
                     from scipy.stats import gaussian_kde
 
-                    y = df[a].values[mask[a].values]
+                    y = df[a].values[mask[a].values]  # pyrefly: ignore[bad-index]
                     gkde = gaussian_kde(y)
                     ind = np.linspace(y.min(), y.max(), 1000)
                     ax.plot(ind, gkde.evaluate(ind), **density_kwds)
@@ -148,7 +148,7 @@ def scatter_matrix(
 
 
 def _get_marker_compat(marker):
-    if marker not in mpl.lines.lineMarkers:
+    if marker not in mpl.lines.lineMarkers:  # pyrefly: ignore[implicit-import]
         return "o"
     return marker
 
@@ -209,10 +209,10 @@ def radviz(
         )
     ax.legend()
 
-    ax.add_patch(mpl.patches.Circle((0.0, 0.0), radius=1.0, facecolor="none"))
+    ax.add_patch(mpl.patches.Circle((0.0, 0.0), radius=1.0, facecolor="none"))  # pyrefly: ignore[implicit-import]
 
     for xy, name in zip(s, df.columns, strict=True):
-        ax.add_patch(mpl.patches.Circle(xy, radius=0.025, facecolor="gray"))
+        ax.add_patch(mpl.patches.Circle(xy, radius=0.025, facecolor="gray"))  # pyrefly: ignore[implicit-import]
 
         if xy[0] < 0.0 and xy[1] < 0.0:
             ax.text(
@@ -431,7 +431,7 @@ def parallel_coordinates(
 
     if axvlines:
         for i in x:
-            ax.axvline(i, **axvlines_kwds)
+            ax.axvline(i, **axvlines_kwds)  # pyrefly: ignore[bad-argument-type]
 
     ax.set_xticks(x)
     ax.set_xticklabels(df.columns)

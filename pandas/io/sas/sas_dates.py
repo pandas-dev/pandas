@@ -110,7 +110,7 @@ def convert_datetimes(sas_datetimes: np.ndarray, unit: str) -> np.ndarray:
             sas_datetimes, unit="s"
         )
         millis = cast_from_unit_vectorized(corrected, unit="s", out_unit="ms")
-        return millis.view("M8[ms]") + td
+        return millis.view("M8[ms]") + td  # pyrefly: ignore[no-any-return-explicit]
     else:
         corrected = sas_datetimes + _sas_to_gregorian_correction(
             sas_datetimes, unit="d"
@@ -123,4 +123,4 @@ def convert_datetimes(sas_datetimes: np.ndarray, unit: str) -> np.ndarray:
         secs = cast_from_unit_vectorized(
             np.round(corrected * 86400.0), unit="s", out_unit="s"
         )
-        return secs.view("M8[s]") + td
+        return secs.view("M8[s]") + td  # pyrefly: ignore[no-any-return-explicit]

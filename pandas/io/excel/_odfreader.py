@@ -106,7 +106,7 @@ class ODFReader(BaseExcelReader["OpenDocument"]):
         self.close()
         raise ValueError(f"sheet {name} not found")
 
-    def get_sheet_data(
+    def get_sheet_data(  # pyrefly: ignore[bad-override-param-name]
         self, sheet, file_rows_needed: int | None = None
     ) -> list[list[Scalar | NaTType]]:
         """
@@ -271,7 +271,7 @@ class ODFReader(BaseExcelReader["OpenDocument"]):
                     # recursive impl needed in case of nested fragments
                     # with multiple spaces
                     # https://github.com/pandas-dev/pandas/pull/36175#discussion_r484639704
-                    value.append(self._get_cell_string_value(fragment))
+                    value.append(self._get_cell_string_value(fragment))  # pyrefly: ignore[bad-argument-type]
             else:
-                value.append(str(fragment).strip("\n"))
+                value.append(str(fragment).strip("\n"))  # pyrefly: ignore[bad-argument-type]
         return "".join(value)

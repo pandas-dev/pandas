@@ -580,7 +580,7 @@ def read_excel(
         # make sure to close opened file handles
         if should_close:
             source.close()
-    return data
+    return data  # pyrefly: ignore[no-any-return-explicit]
 
 
 _WorkbookT = TypeVar("_WorkbookT")
@@ -943,7 +943,7 @@ class BaseExcelReader(Generic[_WorkbookT]):
                 has_index_names = all(
                     x == "" or x is None
                     for i, x in enumerate(potential_index_names)
-                    if not control_row[i] and i not in index_col_set
+                    if not control_row[i] and i not in index_col_set  # pyrefly: ignore[unbound-name]
                 )
 
         if is_list_like(index_col):
@@ -1239,8 +1239,8 @@ class ExcelWriter(Generic[_WorkbookT]):
     # Technically, ExcelWriter implementations don't need to subclass
     # ExcelWriter.
 
-    _engine: str
-    _supported_extensions: tuple[str, ...]
+    _engine: str  # pyrefly: ignore[uninitialized-instance-variable]
+    _supported_extensions: tuple[str, ...]  # pyrefly: ignore[uninitialized-instance-variable]
 
     def __new__(
         cls,
@@ -1274,7 +1274,7 @@ class ExcelWriter(Generic[_WorkbookT]):
             #  "type[ExcelWriter[Any]]", variable has type "type[Self]")
             cls = get_writer(engine)  # type: ignore[assignment]
 
-        return object.__new__(cls)
+        return object.__new__(cls)  # pyrefly: ignore[bad-return]
 
     @property
     def supported_extensions(self) -> tuple[str, ...]:
@@ -1465,7 +1465,7 @@ class ExcelWriter(Generic[_WorkbookT]):
                     UserWarning,
                     stacklevel=find_stack_level(),
                 )
-        return val, fmt
+        return val, fmt  # pyrefly: ignore[bad-return]
 
     @classmethod
     def check_extension(cls, ext: str) -> Literal[True]:
@@ -1930,7 +1930,7 @@ class ExcelFile:
             Pandas4Warning,
             stacklevel=find_stack_level(),
         )
-        return self._reader.parse(
+        return self._reader.parse(  # pyrefly: ignore[no-any-return-explicit]
             sheet_name=sheet_name,
             header=header,
             names=names,

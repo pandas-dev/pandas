@@ -229,11 +229,11 @@ class Expression:
         self_repr, other_repr = self._maybe_wrap_parentheses(other)
         return self._with_op("__lt__", other, f"{self_repr} < {other_repr}")
 
-    def __eq__(self, other: object) -> Expression:  # type: ignore[override]
+    def __eq__(self, other: object) -> Expression:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         self_repr, other_repr = self._maybe_wrap_parentheses(other)
         return self._with_op("__eq__", other, f"{self_repr} == {other_repr}")
 
-    def __ne__(self, other: object) -> Expression:  # type: ignore[override]
+    def __ne__(self, other: object) -> Expression:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         self_repr, other_repr = self._maybe_wrap_parentheses(other)
         return self._with_op("__ne__", other, f"{self_repr} != {other_repr}")
 
@@ -454,7 +454,7 @@ def col(col_name: Hashable) -> Expression:
                 f"Hint: did you mean one of {columns_str} instead?"
             )
             raise ValueError(msg)
-        return df[col_name]
+        return df[col_name]  # pyrefly: ignore[bad-return]
 
     return Expression(func, f"col({col_name!r})")
 

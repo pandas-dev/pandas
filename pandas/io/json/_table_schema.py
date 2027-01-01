@@ -214,15 +214,15 @@ def convert_json_field_to_pandas_type(field) -> str | CategoricalDtype:
     """
     typ = field["type"]
     if typ == "string":
-        return field.get("extDtype", None)
+        return field.get("extDtype", None)  # pyrefly: ignore[no-any-return-implicit]
     elif typ == "integer":
-        return field.get("extDtype", "int64")
+        return field.get("extDtype", "int64")  # pyrefly: ignore[no-any-return-implicit]
     elif typ == "number":
-        return field.get("extDtype", "float64")
+        return field.get("extDtype", "float64")  # pyrefly: ignore[no-any-return-implicit]
     elif typ == "boolean":
-        return field.get("extDtype", "bool")
+        return field.get("extDtype", "bool")  # pyrefly: ignore[no-any-return-implicit]
     elif typ == "object":
-        return field.get("extDtype", "object")
+        return field.get("extDtype", "object")  # pyrefly: ignore[no-any-return-implicit]
     elif typ == "duration":
         return "timedelta64"
     elif typ == "datetime":
@@ -327,7 +327,7 @@ def build_table_schema(
     if index:
         if data.index.nlevels > 1:
             data.index = cast("MultiIndex", data.index)
-            for level, name in zip(data.index.levels, data.index.names, strict=True):
+            for level, name in zip(data.index.levels, data.index.names, strict=True):  # pyrefly: ignore[missing-attribute]
                 new_field = convert_pandas_type_to_json_field(level)
                 new_field["name"] = name
                 fields.append(new_field)

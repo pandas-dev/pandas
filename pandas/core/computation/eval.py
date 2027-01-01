@@ -196,7 +196,7 @@ def _check_for_locals(expr: str, stack_level: int, parser: str) -> None:
     if at_top_of_stack or not_pandas_parser:
         for toknum, tokval in tokenize_string(expr):
             if toknum == tokenize.OP and tokval == "@":
-                raise SyntaxError(msg)
+                raise SyntaxError(msg)  # pyrefly: ignore[unbound-name]
 
 
 @set_module("pandas")
@@ -493,7 +493,7 @@ def eval(
                 if inplace and isinstance(target, NDFrame):
                     target.loc[:, label] = ret
                 else:
-                    target[label] = ret  # pyright: ignore[reportIndexIssue]
+                    target[label] = ret
             except (TypeError, IndexError) as err:
                 raise ValueError("Cannot assign expression output to target") from err
 

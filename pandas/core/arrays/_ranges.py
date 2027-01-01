@@ -85,7 +85,7 @@ def generate_regular_range(
             f"freq={freq} is incompatible with unit={unit}. "
             "Use a lower freq or a higher unit instead."
         ) from err
-    stride = int(td._value)
+    stride = int(td._value)  # pyrefly: ignore[unnecessary-type-conversion]
 
     if periods is None and istart is not None and iend is not None:
         b = istart
@@ -149,10 +149,7 @@ def generate_daily_offset_range(
         # end + periods: anchor at the last on-offset date <= end so that
         # ``periods`` on-offset dates are returned (GH#64834).
         tod: Timedelta = end - end.normalize()
-        # pyright can't see through the NaT-returning Timestamp constructor.
-        anchor: Timestamp = Timestamp(  # pyright: ignore[reportAssignmentType]
-            freq.rollback(end.normalize())
-        )
+        anchor: Timestamp = Timestamp(freq.rollback(end.normalize()))
         start = (anchor - (periods - 1) * freq + tod).as_unit(unit)
         end = (anchor + tod).as_unit(unit)
     else:
@@ -161,9 +158,7 @@ def generate_daily_offset_range(
         assert start is not None
         # Roll an off-offset start forward to the first on-offset date (n >= 1).
         tod = start - start.normalize()
-        anchor = Timestamp(  # pyright: ignore[reportAssignmentType]
-            freq.rollforward(start.normalize())
-        )
+        anchor = Timestamp(freq.rollforward(start.normalize()))
         start = (anchor + tod).as_unit(unit)
         if periods is not None:
             # start + periods.
@@ -171,14 +166,14 @@ def generate_daily_offset_range(
 
     i8values = generate_regular_range(start, end, None, Day(), unit=unit)
     dt64 = i8values.view(f"datetime64[{unit}]")
-    i8values = i8values[freq._get_daily_offset_mask(dt64)]  # type: ignore[attr-defined]
+    i8values = i8values[freq._get_daily_offset_mask(dt64)]  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
 
     if abs_n > 1:
         # start is the first on-offset date and end the last, so a forward
         # stride anchored at the front lands on end (GH#64648, GH#65604).
         i8values = i8values[::abs_n]
 
-    return i8values
+    return i8values  # pyrefly: ignore[no-any-return-explicit]
 
 
 # Anchored offsets with a vectorized _add_datetime_ndarray, for which k steps
@@ -289,7 +284,7 @@ def generate_linspace_range(
     if periods < 0:
         raise ValueError(f"Number of samples, {periods}, must be non-negative.")
 
-    div = max(int(periods) - 1, 1)
+    div = max(int(periods) - 1, 1)  # pyrefly: ignore[unnecessary-type-conversion]
     quot, rem = divmod(end_i8 - start_i8, div)
 
     # The results fit in int64 but end - start may not, so rely on uint64
@@ -403,7 +398,7 @@ def _generate_range_overflow_safe(
     remaining = periods - mid_periods
     assert 0 < remaining < periods, (remaining, periods, endpoint, stride)
 
-    midpoint = int(_generate_range_overflow_safe(endpoint, mid_periods, stride, side))
+    midpoint = int(_generate_range_overflow_safe(endpoint, mid_periods, stride, side))  # pyrefly: ignore[unnecessary-type-conversion]
     return _generate_range_overflow_safe(midpoint, remaining, stride, side)
 
 

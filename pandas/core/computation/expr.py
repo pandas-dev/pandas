@@ -171,10 +171,7 @@ def _preparse(
     the ``tokenize`` module and ``tokval`` is a string.
     """
     assert callable(f), "f must be callable"
-    return tokenize.untokenize(
-        f(x)
-        for x in tokenize_string(source)  # pyright: ignore[reportArgumentType]
-    )
+    return tokenize.untokenize(f(x) for x in tokenize_string(source))
 
 
 def _is_type(t):
@@ -274,7 +271,6 @@ def _node_not_implemented(node_name: str) -> Callable[..., None]:
 
 # should be bound by BaseExprVisitor but that creates a circular dependency:
 # _T is used in disallow, but disallow is used to define BaseExprVisitor
-# https://github.com/microsoft/pyright/issues/2315
 _T = TypeVar("_T")
 
 
@@ -295,7 +291,7 @@ def disallow(nodes: set[str]) -> Callable[[type[_T]], type[_T]]:
             new_method = _node_not_implemented(node)
             name = f"visit_{node}"
             # error: "Type[_T]" has no attribute "unsupported_nodes"
-            cls.unsupported_nodes += (name,)  # type: ignore[attr-defined]
+            cls.unsupported_nodes += (name,)  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
             setattr(cls, name, new_method)
         return cls
 
@@ -346,8 +342,8 @@ def add_ops(op_classes):
     return f
 
 
-@disallow(_unsupported_nodes)
-@add_ops(_op_classes)
+@disallow(_unsupported_nodes)  # pyrefly: ignore[bad-argument-type]
+@add_ops(_op_classes)  # pyrefly: ignore[untyped-class-decorator]
 class BaseExprVisitor(ast.NodeVisitor):
     """
     Custom ast walker. Parsers of other engines should subclass this class
@@ -399,7 +395,7 @@ class BaseExprVisitor(ast.NodeVisitor):
         ast.NotIn: ast.NotIn,
     }
 
-    unsupported_nodes: tuple[str, ...]
+    unsupported_nodes: tuple[str, ...]  # pyrefly: ignore[uninitialized-instance-variable]
 
     def __init__(self, env, engine, parser, preparser=_preparse) -> None:
         self.env = env
@@ -709,7 +705,7 @@ class BaseExprVisitor(ast.NodeVisitor):
         if res is None:
             # error: "expr" has no attribute "id"
             raise ValueError(
-                f"Invalid function call {node.func.id}"  # type: ignore[union-attr]
+                f"Invalid function call {node.func.id}"  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
             )
         if hasattr(res, "value"):
             res = res.value
@@ -732,7 +728,7 @@ class BaseExprVisitor(ast.NodeVisitor):
                     # error: Item "Attribute" of "Attribute | Name" has no
                     # attribute "id"
                     raise ValueError(
-                        f"keyword error in function call '{node.func.id}'"  # type: ignore[union-attr]
+                        f"keyword error in function call '{node.func.id}'"  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
                     )
 
                 if key.arg:
@@ -803,7 +799,7 @@ _numexpr_supported_calls = frozenset(REDUCTIONS + MATHOPS)
 
 
 @disallow(
-    (_unsupported_nodes | _python_not_supported)
+    (_unsupported_nodes | _python_not_supported)  # pyrefly: ignore[bad-argument-type]
     - (_boolop_nodes | frozenset(["BoolOp", "Attribute", "In", "NotIn", "Tuple"]))
 )
 class PandasExprVisitor(BaseExprVisitor):
@@ -820,7 +816,7 @@ class PandasExprVisitor(BaseExprVisitor):
         super().__init__(env, engine, parser, preparser)
 
 
-@disallow(_unsupported_nodes | _python_not_supported | frozenset(["Not"]))
+@disallow(_unsupported_nodes | _python_not_supported | frozenset(["Not"]))  # pyrefly: ignore[bad-argument-type]
 class PythonExprVisitor(BaseExprVisitor):
     def __init__(
         self, env, engine, parser, preparser=lambda source, f=None: source

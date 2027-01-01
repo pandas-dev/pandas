@@ -50,7 +50,7 @@ class PandasBuffer(Buffer):
         """
         Pointer to start of the buffer as an integer.
         """
-        return self._x.__array_interface__["data"][0]
+        return self._x.__array_interface__["data"][0]  # pyrefly: ignore[no-any-return-explicit]
 
     def __dlpack__(self) -> Any:
         """

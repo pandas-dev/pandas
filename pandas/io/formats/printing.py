@@ -96,7 +96,7 @@ def adjoin(space: int, *lists: list[str], **kwargs: Any) -> str:
         nl = ([" " * lengths[i]] * (maxLen - len(lst))) + nl
         newLists.append(nl)
     toJoin = zip(*newLists, strict=True)
-    return "\n".join("".join(lines) for lines in toJoin)
+    return "\n".join("".join(lines) for lines in toJoin)  # pyrefly: ignore[no-any-return-implicit]
 
 
 def _adj_justify(texts: Iterable[str], max_len: int, mode: str = "right") -> list[str]:
@@ -350,7 +350,7 @@ def pprint_thing(
             # error: Argument 1 to "_pprint_seq" has incompatible type "object";
             # expected "ExtensionArray | ndarray[Any, Any] | Index | Series |
             # SequenceNotStr[Any] | range"
-            thing,  # type: ignore[arg-type]
+            thing,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             _nest_lvl,
             escape_chars=escape_chars,
             quote_strings=quote_strings,
@@ -393,7 +393,7 @@ def enable_data_resource_formatter(enable: bool) -> None:
     if "IPython" not in sys.modules:
         # definitely not in IPython
         return
-    from IPython import get_ipython  # pyright: ignore[reportPrivateImportUsage]
+    from IPython import get_ipython
 
     # error: Call to untyped function "get_ipython" in typed context
     ip = get_ipython()
@@ -567,7 +567,7 @@ def format_object_summary(
         line = space2
 
         for head_value in head:
-            word = head_value + sep + " "
+            word = head_value + sep + " "  # pyrefly: ignore[unsupported-operation]
             summary, line = _extend_line(summary, line, word, display_width, space2)
 
         if is_truncated:
@@ -576,11 +576,11 @@ def format_object_summary(
             line = space2
 
         for tail_item in tail[:-1]:
-            word = tail_item + sep + " "
+            word = tail_item + sep + " "  # pyrefly: ignore[unsupported-operation]
             summary, line = _extend_line(summary, line, word, display_width, space2)
 
         # last value: no sep added + 1 space of width used for trailing ','
-        summary, line = _extend_line(summary, line, tail[-1], display_width - 2, space2)
+        summary, line = _extend_line(summary, line, tail[-1], display_width - 2, space2)  # pyrefly: ignore[bad-argument-type]
         summary += line
 
         # right now close is either '' or ', '

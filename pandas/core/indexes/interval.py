@@ -233,8 +233,8 @@ class IntervalIndex(ExtensionIndex):
 
     _typ = "intervalindex"
 
-    _data: IntervalArray
-    _values: IntervalArray
+    _data: IntervalArray  # pyrefly: ignore[bad-override-mutable-attribute, uninitialized-instance-variable]
+    _values: IntervalArray  # pyrefly: ignore[uninitialized-instance-variable]
     _can_hold_strings = False
     _data_cls = IntervalArray
 
@@ -436,7 +436,7 @@ class IntervalIndex(ExtensionIndex):
         # error: Incompatible return value type (got "bool", expected
         # "ndarray[Any, dtype[bool_]]") -- the IntervalMixin stub only types
         # the Interval scalar case, not the IntervalArray/IntervalIndex case
-        return self._data.is_empty  # type: ignore[return-value]
+        return self._data.is_empty  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
 
     def set_closed(self, closed: IntervalClosedType) -> Self:
         """
@@ -584,12 +584,12 @@ class IntervalIndex(ExtensionIndex):
         >>> intervals.contains(0.5)
         array([ True, False, False])
         """
-        return self._data.contains(other)
+        return self._data.contains(other)  # pyrefly: ignore[no-any-return-implicit]
 
     # --------------------------------------------------------------------
     # Constructors
 
-    def __new__(
+    def __new__(  # pyrefly: ignore[missing-super-call]
         cls,
         data,
         closed: IntervalClosedType | None = None,
@@ -793,7 +793,7 @@ class IntervalIndex(ExtensionIndex):
     # error: Return type "IntervalTree" of "_engine" incompatible with return type
     # "Union[IndexEngine, ExtensionEngine]" in supertype "Index"
     @cache_readonly
-    def _engine(self) -> IntervalTree:  # type: ignore[override]
+    def _engine(self) -> IntervalTree:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         # IntervalTree does not supports numpy array unless they are 64 bit
         left = self._maybe_convert_i8(self.left)
         left = maybe_upcast_numeric_to_64bit(left)
@@ -1058,7 +1058,7 @@ class IntervalIndex(ExtensionIndex):
         # ensure consistency with IntervalIndex subtype
         # error: Item "ExtensionDtype"/"dtype[Any]" of "Union[dtype[Any],
         # ExtensionDtype]" has no attribute "subtype"
-        subtype = self.dtype.subtype  # type: ignore[union-attr]
+        subtype = self.dtype.subtype  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
 
         if subtype != key_dtype:
             raise ValueError(
@@ -1170,7 +1170,7 @@ class IntervalIndex(ExtensionIndex):
         if matches == 0:
             raise KeyError(key)
         if matches == 1:
-            return maybe_unbox_numpy_scalar(mask.argmax())
+            return maybe_unbox_numpy_scalar(mask.argmax())  # pyrefly: ignore[no-any-return-explicit]
 
         res = lib.maybe_booleans_to_slice(mask.view("u1"))
         if isinstance(res, slice) and res.stop is None:
@@ -1357,7 +1357,7 @@ class IntervalIndex(ExtensionIndex):
                     locs = np.array(locs, ndmin=1)
                 else:
                     # otherwise we have ndarray[bool]
-                    locs = np.where(locs)[0]  # type: ignore[arg-type]
+                    locs = np.where(locs)[0]  # type: ignore[arg-type]  # pyrefly: ignore[no-matching-overload]
             except KeyError:
                 missing.append(i)
                 locs = np.array([-1])
@@ -1624,7 +1624,7 @@ class IntervalIndex(ExtensionIndex):
             if tup in other_tups:
                 mask[i] = True
 
-        return self[mask]
+        return self[mask]  # pyrefly: ignore[no-any-return-explicit]
 
     # --------------------------------------------------------------------
 
@@ -1795,8 +1795,8 @@ def interval_range(
     IntervalIndex([[1, 2], [2, 3], [3, 4], [4, 5]],
                   dtype='interval[int64, both]')
     """
-    start = maybe_box_datetimelike(start)
-    end = maybe_box_datetimelike(end)
+    start = maybe_box_datetimelike(start)  # pyrefly: ignore[bad-argument-type]
+    end = maybe_box_datetimelike(end)  # pyrefly: ignore[bad-argument-type]
     endpoint = start if start is not None else end
 
     if freq is None and com.any_none(periods, start, end):
@@ -1817,7 +1817,7 @@ def interval_range(
 
     if freq is not None and not is_number(freq):
         try:
-            freq = to_offset(freq)
+            freq = to_offset(freq)  # pyrefly: ignore[no-matching-overload]
         except ValueError as err:
             raise ValueError(
                 f"freq must be numeric or convertible to DateOffset, got {freq}"
@@ -1859,12 +1859,12 @@ def interval_range(
                 breaks = int_breaks
             else:
                 # 0.1 ensures we capture end
-                breaks = np.arange(start, end + (freq * 0.1), freq)
-                breaks = maybe_downcast_numeric(breaks, dtype)
+                breaks = np.arange(start, end + (freq * 0.1), freq)  # pyrefly: ignore[no-matching-overload, unsupported-operation]
+                breaks = maybe_downcast_numeric(breaks, dtype)  # pyrefly: ignore[no-matching-overload]
         else:
             # compute the period/start/end if unspecified (at most one)
             if periods is None:
-                periods = int((end - start) // freq) + 1
+                periods = int((end - start) // freq) + 1  # pyrefly: ignore[unsupported-operation]
             elif start is None:
                 start = end - (periods - 1) * freq
             elif end is None:
@@ -1883,10 +1883,10 @@ def interval_range(
             if int_breaks is not None:
                 breaks = int_breaks
             else:
-                breaks = np.linspace(start, end, periods)
+                breaks = np.linspace(start, end, periods)  # pyrefly: ignore[no-matching-overload]
         if all(is_integer(x) for x in com.not_none(start, end, freq)):
             # np.linspace always produces float output
-            breaks = maybe_downcast_numeric(breaks, dtype)
+            breaks = maybe_downcast_numeric(breaks, dtype)  # pyrefly: ignore[no-matching-overload]
     # delegate to the appropriate range function
     elif isinstance(endpoint, Timestamp):
         breaks = date_range(start=start, end=end, periods=periods, freq=freq)

@@ -137,7 +137,7 @@ class NDFrameDescriberAbstract(ABC):
 class SeriesDescriber(NDFrameDescriberAbstract):
     """Class responsible for creating series description."""
 
-    obj: Series
+    obj: Series  # pyrefly: ignore[bad-override-mutable-attribute, uninitialized-instance-variable]
 
     def describe(self, percentiles: Sequence[float] | np.ndarray) -> Series:
         describe_func = select_describe_func(
@@ -159,7 +159,7 @@ class DataFrameDescriber(NDFrameDescriberAbstract):
         A black list of data types to omit from the result.
     """
 
-    obj: DataFrame
+    obj: DataFrame  # pyrefly: ignore[bad-override-mutable-attribute, uninitialized-instance-variable]
 
     def __init__(
         self,

@@ -896,7 +896,7 @@ def get_handle(
 
         # Only for write methods
         if "r" not in mode and is_path:
-            check_parent_directory(str(handle))
+            check_parent_directory(str(handle))  # pyrefly: ignore[unnecessary-type-conversion]
 
         if compression:
             if compression != "zstd":
@@ -916,7 +916,7 @@ def get_handle(
                         **compression_args,
                     )
                 else:
-                    handle = gzip.GzipFile(
+                    handle = gzip.GzipFile(  # pyrefly: ignore[no-matching-overload]
                         # No overload variant of "GzipFile" matches argument types
                         # "Union[str, BaseBuffer]", "str", "Dict[str, Any]"
                         fileobj=handle,  # type: ignore[call-overload]
@@ -930,7 +930,7 @@ def get_handle(
 
                 # Overload of "BZ2File" to handle pickle protocol 5
                 # "Union[str, BaseBuffer]", "str", "Dict[str, Any]"
-                handle = bz2.BZ2File(  # type: ignore[call-overload]
+                handle = bz2.BZ2File(  # type: ignore[call-overload]  # pyrefly: ignore[no-matching-overload]
                     handle,
                     mode=ioargs.mode,
                     **compression_args,
@@ -942,7 +942,7 @@ def get_handle(
                 # "Union[str, BaseBuffer]"; expected "Union[Union[str, PathLike[str]],
                 # ReadBuffer[bytes], WriteBuffer[bytes]]"
                 handle = _BytesZipFile(
-                    handle,  # type: ignore[arg-type]
+                    handle,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
                     ioargs.mode,
                     **compression_args,
                 )
@@ -976,7 +976,7 @@ def get_handle(
                     # type "BaseBuffer"; expected "Union[ReadBuffer[bytes],
                     # WriteBuffer[bytes], None]"
                     handle = _BytesTarFile(
-                        fileobj=handle,  # type: ignore[arg-type]
+                        fileobj=handle,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
                         **compression_args,
                     )
                 assert isinstance(handle, _BytesTarFile)
@@ -1005,7 +1005,7 @@ def get_handle(
                 import lzma
 
                 handle = lzma.LZMAFile(
-                    handle,  # type: ignore[arg-type]
+                    handle,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
                     ioargs.mode,
                     **compression_args,
                 )
@@ -1070,7 +1070,7 @@ def get_handle(
                 handle = _AutoCloseIOWrapper(handle)
             # error: Value of type variable "_BufferT_co" of "TextIOWrapper" cannot
             # be "_IOWrapper | BaseBuffer" [type-var]
-            handle = TextIOWrapper(
+            handle = TextIOWrapper(  # pyrefly: ignore[bad-specialization]
                 handle,  # type: ignore[type-var]
                 encoding=ioargs.encoding,
                 errors=errors,
@@ -1094,10 +1094,10 @@ def get_handle(
             # Do not leak the handles that were opened before the failure; the
             # caller never receives an IOHandles to close them with (GH#58131)
             for created_handle in reversed(handles):
-                created_handle.close()  # type: ignore[attr-defined]
+                created_handle.close()  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
             if ioargs.should_close:
                 assert not isinstance(ioargs.filepath_or_buffer, str)
-                ioargs.filepath_or_buffer.close()  # type: ignore[attr-defined]
+                ioargs.filepath_or_buffer.close()  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
                 for close_handle in ioargs.close_handles:
                     close_handle.close()
 
@@ -1111,10 +1111,10 @@ def get_handle(
         # error: Argument "handle" to "IOHandles" has incompatible type
         # "Union[TextIOWrapper, GzipFile, BaseBuffer, typing.IO[bytes],
         # typing.IO[Any]]"; expected "pandas._typing.IO[Any]"
-        handle=handle,  # type: ignore[arg-type]
+        handle=handle,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
         # error: Argument "created_handles" to "IOHandles" has incompatible type
         # "List[BaseBuffer]"; expected "List[Union[IO[bytes], IO[str]]]"
-        created_handles=handles,  # type: ignore[arg-type]
+        created_handles=handles,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
         is_wrapped=is_wrapped,
         compression=ioargs.compression,
     )
@@ -1162,7 +1162,7 @@ class _BytesTarFile(_BufferedWriter):
         # "dict[str, Any]"
         # error: Incompatible types in assignment (expression has type "TarFile",
         #  base class "_BufferedWriter" defined the type as "BytesIO")
-        self.buffer: tarfile.TarFile = tarfile.TarFile.open(  # type: ignore[call-overload, assignment]
+        self.buffer: tarfile.TarFile = tarfile.TarFile.open(  # type: ignore[call-overload, assignment]  # pyrefly: ignore[bad-override, no-matching-overload]
             name=name,
             mode=self.extend_mode(mode),
             fileobj=fileobj,
@@ -1220,7 +1220,7 @@ class _BytesZipFile(_BufferedWriter):
         # "str", "dict[str, Any]"
         # error: Incompatible types in assignment (expression has type "ZipFile",
         # base class "_BufferedWriter" defined the type as "BytesIO")
-        self.buffer: zipfile.ZipFile = zipfile.ZipFile(  # type: ignore[call-overload, assignment]
+        self.buffer: zipfile.ZipFile = zipfile.ZipFile(  # type: ignore[call-overload, assignment]  # pyrefly: ignore[bad-override, no-matching-overload]
             file, mode, **kwargs
         )
 
@@ -1257,7 +1257,7 @@ class _IOWrapper:
 
     def readable(self) -> bool:
         if hasattr(self.buffer, "readable"):
-            return self.buffer.readable()
+            return self.buffer.readable()  # pyrefly: ignore[no-any-return-implicit]
         return True
 
     def seekable(self) -> bool:
@@ -1267,7 +1267,7 @@ class _IOWrapper:
 
     def writable(self) -> bool:
         if hasattr(self.buffer, "writable"):
-            return self.buffer.writable()
+            return self.buffer.writable()  # pyrefly: ignore[no-any-return-implicit]
         return True
 
 
@@ -1387,7 +1387,7 @@ class ReplayHandle:
     def read(self, size: int) -> bytes | str:
         if self._chunks:
             return self._chunks.popleft()
-        return self.handle.read(size)
+        return self.handle.read(size)  # pyrefly: ignore[no-any-return-explicit]
 
 
 def _maybe_memory_map(
@@ -1412,7 +1412,7 @@ def _maybe_memory_map(
         # error: Argument 1 to "_IOWrapper" has incompatible type "mmap";
         # expected "BaseBuffer"
         wrapped = _IOWrapper(
-            mmap.mmap(
+            mmap.mmap(  # pyrefly: ignore[bad-argument-type]
                 handle.fileno(),
                 0,
                 access=mmap.ACCESS_READ,  # type: ignore[arg-type]
@@ -1429,9 +1429,9 @@ def _maybe_memory_map(
     finally:
         for handle in reversed(handles):
             # error: "BaseBuffer" has no attribute "close"
-            handle.close()  # type: ignore[attr-defined]
+            handle.close()  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
 
-    return wrapped, memory_map, [wrapped]
+    return wrapped, memory_map, [wrapped]  # pyrefly: ignore[bad-return]
 
 
 def file_exists(filepath_or_buffer: FilePath | BaseBuffer) -> bool:

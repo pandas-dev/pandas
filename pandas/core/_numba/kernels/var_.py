@@ -141,12 +141,12 @@ def sliding_var(
                     mean_x,
                     ssqdm_x,
                     compensation_add,
-                    num_consecutive_same_value,
-                    prev_value,
+                    num_consecutive_same_value,  # pyrefly: ignore[unbound-name]
+                    prev_value,  # pyrefly: ignore[unbound-name]
                 )
 
         if nobs >= min_periods and nobs > ddof:
-            if nobs == 1 or num_consecutive_same_value >= nobs:
+            if nobs == 1 or num_consecutive_same_value >= nobs:  # pyrefly: ignore[unbound-name]
                 result = 0.0
             else:
                 result = ssqdm_x / (nobs - ddof)

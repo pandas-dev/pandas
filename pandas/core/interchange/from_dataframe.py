@@ -119,7 +119,7 @@ def from_dataframe(df, allow_copy: bool = True) -> pd.DataFrame:
         else:
             try:
                 # zero-copy is only possible without block consolidation
-                return pa.table(df).to_pandas(
+                return pa.table(df).to_pandas(  # pyrefly: ignore[no-any-return-explicit]
                     zero_copy_only=not allow_copy, split_blocks=not allow_copy
                 )
             except pa.ArrowInvalid as e:
@@ -396,7 +396,7 @@ def string_column_to_ndarray(col: Column) -> tuple[np.ndarray, Any]:
     else:
         res = np.asarray(str_list, dtype="object")  # type: ignore[assignment]
 
-    return res, buffers  # type: ignore[return-value]
+    return res, buffers  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
 
 
 def parse_datetime_format_str(format_str, data) -> pd.Series | np.ndarray:
@@ -413,7 +413,7 @@ def parse_datetime_format_str(format_str, data) -> pd.Series | np.ndarray:
         data = data.astype(f"datetime64[{unit}]")
         if tz != "":
             data = pd.Series(data).dt.tz_localize("UTC").dt.tz_convert(tz)
-        return data
+        return data  # pyrefly: ignore[no-any-return-implicit]
 
     # date 'td{Days/Ms}'
     date_meta = re.match(r"td([Dm])", format_str)
@@ -427,7 +427,7 @@ def parse_datetime_format_str(format_str, data) -> pd.Series | np.ndarray:
             data = data.astype("datetime64[ms]")
         else:
             raise NotImplementedError(f"Date unit is not supported: {unit}")
-        return data
+        return data  # pyrefly: ignore[no-any-return-implicit]
 
     raise NotImplementedError(f"DateTime kind is not supported: {format_str}")
 

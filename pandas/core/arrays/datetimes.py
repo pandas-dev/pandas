@@ -230,7 +230,7 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
     )
 
     @property
-    def _internal_fill_value(self) -> np.datetime64:
+    def _internal_fill_value(self) -> np.datetime64:  # pyrefly: ignore[bad-override]
         return np.datetime64("NaT", self.unit)
 
     @property
@@ -286,10 +286,10 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
     # -----------------------------------------------------------------
     # Constructors
 
-    _dtype: np.dtype[np.datetime64] | DatetimeTZDtype
+    _dtype: np.dtype[np.datetime64] | DatetimeTZDtype  # pyrefly: ignore[bad-override-mutable-attribute, uninitialized-instance-variable]
 
     @classmethod
-    def _validate_dtype(cls, values, dtype):
+    def _validate_dtype(cls, values, dtype):  # pyrefly: ignore[bad-override]
         # used in TimeLikeOps.__init__
         dtype = _validate_dt64_dtype(dtype)
         _validate_dt64_dtype(values.dtype)
@@ -298,13 +298,13 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
                 raise ValueError("Values resolution does not match dtype.")
         else:
             vunit = np.datetime_data(values.dtype)[0]
-            if vunit != dtype.unit:
+            if vunit != dtype.unit:  # pyrefly: ignore[missing-attribute]
                 raise ValueError("Values resolution does not match dtype.")
         return dtype
 
     # error: Signature of "_simple_new" incompatible with supertype "NDArrayBacked"
     @classmethod
-    def _simple_new(  # type: ignore[override]
+    def _simple_new(  # type: ignore[override]  # pyrefly: ignore[bad-override]
         cls,
         values: npt.NDArray[np.datetime64],
         dtype: np.dtype[np.datetime64] | DatetimeTZDtype = DT64NS_DTYPE,
@@ -393,12 +393,12 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
             # error: Argument 1 to "as_unit" of "TimelikeOps" has
             # incompatible type "str"; expected "Literal['s', 'ms', 'us', 'ns']"
             # [arg-type]
-            result = result.as_unit(unit)  # type: ignore[arg-type]
+            result = result.as_unit(unit)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
 
         return result
 
     @classmethod
-    def _generate_range(
+    def _generate_range(  # pyrefly: ignore[bad-override]
         cls,
         start,
         end,
@@ -444,8 +444,8 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
             end = end.as_unit(unit, round_ok=False)
 
         left_inclusive, right_inclusive = validate_inclusive(inclusive)
-        start, end = _maybe_normalize_endpoints(start, end, normalize)
-        tz = _infer_tz_from_endpoints(start, end, tz)
+        start, end = _maybe_normalize_endpoints(start, end, normalize)  # pyrefly: ignore[bad-specialization]
+        tz = _infer_tz_from_endpoints(start, end, tz)  # pyrefly: ignore[bad-argument-type]
 
         if tz is not None:
             # Localize the start and end arguments
@@ -496,7 +496,7 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
                 )
                 i8values = np.array([x._value for x in xdr], dtype=np.int64)
 
-            endpoint_tz = start.tz if start is not None else end.tz
+            endpoint_tz = start.tz if start is not None else end.tz  # pyrefly: ignore[missing-attribute]
 
             if tz is not None and endpoint_tz is None:
                 if not timezones.is_utc(tz):
@@ -514,16 +514,16 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
                 # i8values is localized datetime64 array -> have to convert
                 # start/end as well to compare
                 if start is not None:
-                    start = start.tz_localize(tz, ambiguous, nonexistent)
+                    start = start.tz_localize(tz, ambiguous, nonexistent)  # pyrefly: ignore[bad-argument-type]
                 if end is not None:
-                    end = end.tz_localize(tz, ambiguous, nonexistent)
+                    end = end.tz_localize(tz, ambiguous, nonexistent)  # pyrefly: ignore[bad-argument-type]
         else:
             # Evenly spaced in absolute time, not wall time
             if start is NaT or end is NaT:
                 # from nonexistent/ambiguous="NaT"
                 raise ValueError("Neither `start` nor `end` can be NaT")
             periods = cast("int", periods)
-            i8values = generate_linspace_range(start._value, end._value, periods)
+            i8values = generate_linspace_range(start._value, end._value, periods)  # pyrefly: ignore[missing-attribute]
 
         i8values = trim_range_endpoints(
             i8values,
@@ -560,7 +560,7 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
     # -----------------------------------------------------------------
     # Descriptive Properties
 
-    def _box_func(self, x: np.datetime64) -> Timestamp | NaTType:
+    def _box_func(self, x: np.datetime64) -> Timestamp | NaTType:  # pyrefly: ignore[bad-override]
         # GH#42228
         value = x.view("i8")
         ts = Timestamp._from_value_and_reso(value, reso=self._creso, tz=self.tz)
@@ -570,7 +570,7 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
     # error: Return type "Union[dtype, DatetimeTZDtype]" of "dtype"
     # incompatible with return type "ExtensionDtype" in supertype
     # "ExtensionArray"
-    def dtype(self) -> np.dtype[np.datetime64] | DatetimeTZDtype:  # type: ignore[override]
+    def dtype(self) -> np.dtype[np.datetime64] | DatetimeTZDtype:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         """
         The dtype for the DatetimeArray.
 
@@ -592,7 +592,7 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
         return self._dtype
 
     @property
-    def tz(self) -> tzinfo | None:
+    def tz(self) -> tzinfo | None:  # pyrefly: ignore[not-a-type]
         """
         Return the timezone.
 
@@ -645,7 +645,7 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
         )
 
     @property
-    def tzinfo(self) -> tzinfo | None:
+    def tzinfo(self) -> tzinfo | None:  # pyrefly: ignore[not-a-type]
         """
         Alias for tz attribute
         """
@@ -796,7 +796,7 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
     # -----------------------------------------------------------------
     # Arithmetic Methods
 
-    def _add_offset(self, offset: BaseOffset) -> Self:
+    def _add_offset(self, offset: BaseOffset) -> Self:  # pyrefly: ignore[bad-override]
         assert not isinstance(offset, Tick)
 
         # For pure-timedelta DateOffset with tz-aware data, add to UTC values
@@ -812,8 +812,8 @@ class DatetimeArray(dtl.TimelikeOps, dtl.DatelikeOps):
             # that is finer than self's.
             result = self._add_timedeltalike_scalar(offset._pd_timedelta)
             if offset.normalize:
-                result = result.normalize()
-            return result
+                result = result.normalize()  # pyrefly: ignore[missing-attribute]
+            return result  # pyrefly: ignore[bad-return]
 
         if self.tz is not None:
             values = self.tz_localize(None)
@@ -1376,7 +1376,7 @@ default 'raise'
         Index(['Janeiro', 'Fevereiro', 'Março'], dtype='str')
         """
         if self._use_arrow_names(locale):
-            return self._month_name_arrow()  # type: ignore[return-value]
+            return self._month_name_arrow()  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
 
         values = self._local_timestamps()
 
@@ -1390,7 +1390,7 @@ default 'raise'
                 array as pd_array,
             )
 
-            return pd_array(result, dtype=StringDtype(na_value=np.nan))  # type: ignore[return-value]
+            return pd_array(result, dtype=StringDtype(na_value=np.nan))  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
         return result
 
     def _month_name_arrow(self) -> ArrowStringArray:
@@ -1460,7 +1460,7 @@ default 'raise'
         Index(['Segunda', 'Terça', 'Quarta'], dtype='str')
         """
         if self._use_arrow_names(locale):
-            return self._day_name_arrow()  # type: ignore[return-value]
+            return self._day_name_arrow()  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
 
         values = self._local_timestamps()
 
@@ -1474,7 +1474,7 @@ default 'raise'
                 array as pd_array,
             )
 
-            return pd_array(result, dtype=StringDtype(na_value=np.nan))  # type: ignore[return-value]
+            return pd_array(result, dtype=StringDtype(na_value=np.nan))  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
         return result
 
     def _day_name_arrow(self) -> ArrowStringArray:
@@ -1507,7 +1507,7 @@ default 'raise'
         """Wrap a pyarrow StringArray in an ArrowStringArray with StringDtype."""
         dtype = StringDtype(na_value=np.nan)
         cls = dtype.construct_array_type()
-        return cls(pa_arr, dtype=dtype)  # type: ignore[call-arg, return-value]
+        return cls(pa_arr, dtype=dtype)  # type: ignore[call-arg, return-value]  # pyrefly: ignore[bad-argument-count, bad-return, unexpected-keyword]
 
     @property
     def time(self) -> npt.NDArray[np.object_]:
@@ -2678,7 +2678,7 @@ default 'raise'
 
         tda = TimedeltaArray._simple_new(self._ndarray.view(dtype), dtype=dtype)
 
-        return tda.std(axis=axis, out=out, ddof=ddof, keepdims=keepdims, skipna=skipna)
+        return tda.std(axis=axis, out=out, ddof=ddof, keepdims=keepdims, skipna=skipna)  # pyrefly: ignore[no-any-return-explicit]
 
 
 # -------------------------------------------------------------------
@@ -3167,10 +3167,10 @@ def _maybe_normalize_endpoints[
 ) -> tuple[TimestampNoneT1, TimestampNoneT2]:
     if normalize:
         if start is not None:
-            start = start.normalize()
+            start = start.normalize()  # pyrefly: ignore[missing-attribute]
 
         if end is not None:
-            end = end.normalize()
+            end = end.normalize()  # pyrefly: ignore[missing-attribute]
 
     return start, end
 
@@ -3249,9 +3249,9 @@ def _range_endpoints(
     # Without this, periods=1 also leaves freq pinned to an off-grid end.
     if end is not None and periods is not None and not offset.is_on_offset(end):
         if offset.n >= 0:
-            end = offset.rollback(end)  # type: ignore[assignment]
+            end = offset.rollback(end)  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
         else:
-            end = offset.rollforward(end)  # type: ignore[assignment]
+            end = offset.rollforward(end)  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
 
     if start and not offset.is_on_offset(start):
         # Incompatible types in assignment (expression has type "datetime",
@@ -3259,12 +3259,12 @@ def _range_endpoints(
 
         # GH #56147 account for negative direction and range bounds
         if offset.n >= 0:
-            start = offset.rollforward(start)  # type: ignore[assignment]
+            start = offset.rollforward(start)  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
         else:
-            start = offset.rollback(start)  # type: ignore[assignment]
+            start = offset.rollback(start)  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
 
     # Unsupported operand types for < ("Timestamp" and "None")
-    if periods is None and end < start and offset.n >= 0:  # type: ignore[operator]
+    if periods is None and end < start and offset.n >= 0:  # type: ignore[operator]  # pyrefly: ignore[unsupported-operation]
         end = None
         periods = 0
 
@@ -3275,7 +3275,7 @@ def _range_endpoints(
         else:
             # error: No overload variant of "__radd__" of "BaseOffset" matches
             # argument type "None"
-            end = start + (periods - 1) * offset  # type: ignore[operator]
+            end = start + (periods - 1) * offset  # type: ignore[operator]  # pyrefly: ignore[unsupported-operation]
 
     if start is None:
         # GH#41563 avoid 0 * offset for offsets where n=0 is not allowed
@@ -3284,7 +3284,7 @@ def _range_endpoints(
         else:
             # error: No overload variant of "__radd__" of "BaseOffset" matches
             # argument type "None"
-            start = end - (periods - 1) * offset  # type: ignore[operator]
+            start = end - (periods - 1) * offset  # type: ignore[operator]  # pyrefly: ignore[unsupported-operation]
 
     start = cast("Timestamp", start)
     end = cast("Timestamp", end)

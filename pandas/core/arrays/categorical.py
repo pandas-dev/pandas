@@ -181,7 +181,7 @@ def _cat_compare_op(op):
                     ret[mask] = fill_value
                 return ret
             else:
-                return ops.invalid_comparison(self, other, op)
+                return ops.invalid_comparison(self, other, op)  # pyrefly: ignore[bad-argument-type]
         else:
             # allow categorical vs object dtype array comparisons for equality
             # these are only positional comparisons
@@ -385,13 +385,13 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
     _hidden_attrs = PandasObject._hidden_attrs | frozenset(["tolist"])
     _typ = "categorical"
 
-    _dtype: CategoricalDtype
+    _dtype: CategoricalDtype  # pyrefly: ignore[bad-override-mutable-attribute, uninitialized-instance-variable]
 
     @classmethod
     # error: Argument 2 of "_simple_new" is incompatible with supertype
     # "NDArrayBacked"; supertype defines the argument type as
     # "Union[dtype[Any], ExtensionDtype]"
-    def _simple_new(  # type: ignore[override]
+    def _simple_new(  # type: ignore[override]  # pyrefly: ignore[bad-override-param-name]
         cls, codes: np.ndarray, dtype: CategoricalDtype
     ) -> Self:
         # NB: This is not _quite_ as simple as the "usual" _simple_new
@@ -469,9 +469,9 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
                 from pandas import Index
 
                 if isinstance(values, Index):
-                    arr = values._data._pa_array.combine_chunks()
+                    arr = values._data._pa_array.combine_chunks()  # pyrefly: ignore[missing-attribute]
                 else:
-                    arr = extract_array(values)._pa_array.combine_chunks()
+                    arr = extract_array(values)._pa_array.combine_chunks()  # pyrefly: ignore[missing-attribute]
                 categories = arr.dictionary.to_pandas(types_mapper=ArrowDtype)
                 codes = arr.indices.to_numpy()
                 dtype = CategoricalDtype(categories, values.dtype.pyarrow_dtype.ordered)
@@ -507,7 +507,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
                 dtype = CategoricalDtype(categories, dtype.ordered)
 
         elif isinstance(values.dtype, CategoricalDtype):
-            old_codes = extract_array(values)._codes
+            old_codes = extract_array(values)._codes  # pyrefly: ignore[missing-attribute]
             codes = recode_for_categories(
                 old_codes,
                 values.dtype.categories,
@@ -555,11 +555,11 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
         return self._dtype
 
     @property
-    def _internal_fill_value(self) -> int:
+    def _internal_fill_value(self) -> int:  # pyrefly: ignore[bad-override]
         # using the specific numpy integer instead of python int to get
         #  the correct dtype back from _quantile in the all-NA case
         dtype = self._ndarray.dtype
-        return dtype.type(-1)
+        return dtype.type(-1)  # pyrefly: ignore[no-any-return-explicit]
 
     @classmethod
     def _from_sequence(
@@ -862,10 +862,10 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
             codes = recode_for_categories(
                 inferred_codes, cats, categories, copy=False, warn=True
             )
-        elif sort_categories and not cats.is_monotonic_increasing:
+        elif sort_categories and not cats.is_monotonic_increasing:  # pyrefly: ignore[missing-attribute]
             # Sort categories and recode for unknown categories.
             unsorted = cats.copy()
-            categories = cats.sort_values()
+            categories = cats.sort_values()  # pyrefly: ignore[missing-attribute]
 
             codes = recode_for_categories(
                 inferred_codes, unsorted, categories, copy=False, warn=True
@@ -1855,7 +1855,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
         else:
             return self._validate_scalar(value)
 
-    def _validate_scalar(self, fill_value):
+    def _validate_scalar(self, fill_value):  # pyrefly: ignore[bad-override-param-name]
         """
         Convert a user-facing fill_value to a representation to use with our
         underlying ndarray, raising TypeError if this is not possible.
@@ -2082,7 +2082,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
         Categorical.notna : Boolean inverse of Categorical.isna.
 
         """
-        return self._codes == -1
+        return self._codes == -1  # pyrefly: ignore[no-any-return-explicit]
 
     isnull = isna
 
@@ -2158,7 +2158,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
     # "NDArrayBackedExtensionArray"; supertype defines the argument type as
     # "ExtensionDtype"
     @classmethod
-    def _empty(  # type: ignore[override]
+    def _empty(  # type: ignore[override]  # pyrefly: ignore[bad-override]
         cls, shape: Shape, dtype: CategoricalDtype
     ) -> Self:
         """
@@ -2470,7 +2470,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
     def _codes(self) -> np.ndarray:
         return self._ndarray
 
-    def _box_func(self, i: int):
+    def _box_func(self, i: int):  # pyrefly: ignore[bad-override-param-name]
         if i == -1:
             return np.nan
         return self.categories[i]
@@ -2480,7 +2480,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
         # to same dtype as self.codes, we get much faster performance.
         code = self.categories.get_loc(key)
         code = self._ndarray.dtype.type(code)
-        return code
+        return code  # pyrefly: ignore[no-any-return-explicit]
 
     # ------------------------------------------------------------------
 
@@ -2493,7 +2493,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
         else:
             return (self[n] for n in range(len(self)))
 
-    def __contains__(self, key) -> bool:
+    def __contains__(self, key) -> bool:  # pyrefly: ignore[bad-override-param-name]
         """
         Returns True if `key` is in this Categorical.
         """
@@ -2508,7 +2508,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
 
     # error: Return type "None" of "_formatter" incompatible with return
     # type "Callable[[Any], str | None]" in supertype "ExtensionArray"
-    def _formatter(self, boxed: bool = False) -> None:  # type: ignore[override]
+    def _formatter(self, boxed: bool = False) -> None:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         # Returning None here will cause format_array to do inference.
         return None
 
@@ -2908,7 +2908,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
         # error: Incompatible types in assignment (expression has type "Categorical",
         # variable has type "Self")
         result = union_categoricals(to_concat)  # type: ignore[assignment]
-        return result
+        return result  # pyrefly: ignore[bad-return]
 
     # ------------------------------------------------------------------
 
@@ -3021,9 +3021,9 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
         categories = self.categories
         codes = self.codes
         if categories.dtype == "string":
-            result = categories.array._str_map(f, na_value, dtype)  # type: ignore[attr-defined]
+            result = categories.array._str_map(f, na_value, dtype)  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
             if (
-                categories.dtype.na_value is np.nan  # type: ignore[union-attr]
+                categories.dtype.na_value is np.nan  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
                 and is_bool_dtype(dtype)
                 and (na_value is lib.no_default or isna(na_value))
             ):
@@ -3116,7 +3116,7 @@ class Categorical(NDArrayBackedExtensionArray, PandasObject, ObjectStringArrayMi
 @delegate_names(
     delegate=Categorical, accessors=["categories", "ordered"], typ="property"
 )
-@delegate_names(
+@delegate_names(  # pyrefly: ignore[untyped-class-decorator]
     delegate=Categorical,
     accessors=[
         "rename_categories",
@@ -3259,10 +3259,10 @@ class CategoricalAccessor(PandasDelegate, PandasObject, NoNewAttributesMixin):
         if not isinstance(data.dtype, CategoricalDtype):
             raise AttributeError("Can only use .cat accessor with a 'category' dtype")
 
-    def _delegate_property_get(self, name: str):
+    def _delegate_property_get(self, name: str):  # pyrefly: ignore[bad-override]
         return getattr(self._parent, name)
 
-    def _delegate_property_set(self, name: str, new_values) -> None:
+    def _delegate_property_set(self, name: str, new_values) -> None:  # pyrefly: ignore[bad-override]
         setattr(self._parent, name, new_values)
 
     @property
@@ -3295,7 +3295,7 @@ class CategoricalAccessor(PandasDelegate, PandasObject, NoNewAttributesMixin):
 
         return Series(self._parent.codes, index=self._index)
 
-    def _delegate_method(self, name: str, *args, **kwargs):
+    def _delegate_method(self, name: str, *args, **kwargs):  # pyrefly: ignore[bad-override]
         from pandas import Series
 
         method = getattr(self._parent, name)
@@ -3431,11 +3431,11 @@ def factorize_from_iterable(values) -> tuple[np.ndarray, Index]:
         values = extract_array(values)
         # The Categorical we want to build has the same categories
         # as values but its codes are by def [0, ..., len(n_categories) - 1]
-        cat_codes = np.arange(len(values.categories), dtype=values.codes.dtype)
+        cat_codes = np.arange(len(values.categories), dtype=values.codes.dtype)  # pyrefly: ignore[missing-attribute]
         cat = Categorical.from_codes(cat_codes, dtype=values.dtype, validate=False)
 
         categories = CategoricalIndex(cat)
-        codes = values.codes
+        codes = values.codes  # pyrefly: ignore[missing-attribute]
     else:
         # The value of ordered is irrelevant since we don't use cat as such,
         # but only the resulting categories, the order of which is independent

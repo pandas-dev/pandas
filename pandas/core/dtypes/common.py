@@ -703,7 +703,7 @@ def is_string_dtype(arr_or_dtype) -> bool:
         if is_string_or_object_np_dtype(dtype):
             return True
         try:
-            return dtype == "string"
+            return dtype == "string"  # pyrefly: ignore[no-any-return-implicit]
         except TypeError:
             return False
 
@@ -1332,7 +1332,7 @@ def is_arrow_temporal_dtype(dtype: DtypeObj | None) -> bool:
     import pyarrow as pa
 
     pa_type = dtype.pyarrow_dtype
-    return pa.types.is_timestamp(pa_type) or pa.types.is_duration(pa_type)
+    return pa.types.is_timestamp(pa_type) or pa.types.is_duration(pa_type)  # pyrefly: ignore[no-any-return-implicit]
 
 
 @set_module("pandas.api.types")
@@ -1721,7 +1721,7 @@ def _is_dtype(arr_or_dtype, condition) -> bool:
         dtype = _get_dtype(arr_or_dtype)
     except (TypeError, ValueError):
         return False
-    return condition(dtype)
+    return condition(dtype)  # pyrefly: ignore[no-any-return-implicit]
 
 
 def _get_dtype(arr_or_dtype) -> DtypeObj:
@@ -1774,15 +1774,15 @@ def _is_dtype_type(arr_or_dtype, condition) -> bool:
     bool : if the condition is satisfied for the arr_or_dtype
     """
     if arr_or_dtype is None:
-        return condition(type(None))
+        return condition(type(None))  # pyrefly: ignore[no-any-return-implicit]
 
     # fastpath
     if isinstance(arr_or_dtype, np.dtype):
-        return condition(arr_or_dtype.type)
+        return condition(arr_or_dtype.type)  # pyrefly: ignore[no-any-return-implicit]
     elif isinstance(arr_or_dtype, type):
         if issubclass(arr_or_dtype, ExtensionDtype):
             arr_or_dtype = arr_or_dtype.type
-        return condition(np.dtype(arr_or_dtype).type)
+        return condition(np.dtype(arr_or_dtype).type)  # pyrefly: ignore[no-any-return-implicit, no-matching-overload]
 
     # if we have an array-like
     if hasattr(arr_or_dtype, "dtype"):
@@ -1790,17 +1790,17 @@ def _is_dtype_type(arr_or_dtype, condition) -> bool:
 
     # we are not possibly a dtype
     elif is_list_like(arr_or_dtype):
-        return condition(type(None))
+        return condition(type(None))  # pyrefly: ignore[no-any-return-implicit]
 
     try:
         tipo = pandas_dtype(arr_or_dtype).type
     except (TypeError, ValueError):
         if is_scalar(arr_or_dtype):
-            return condition(type(None))
+            return condition(type(None))  # pyrefly: ignore[no-any-return-implicit]
 
         return False
 
-    return condition(tipo)
+    return condition(tipo)  # pyrefly: ignore[no-any-return-implicit]
 
 
 def validate_all_hashable(*args, error_name: str | None = None) -> None:
@@ -1862,7 +1862,7 @@ def pandas_dtype(dtype) -> DtypeObj:
     """
     # short-circuit
     if isinstance(dtype, np.ndarray):
-        return dtype.dtype
+        return dtype.dtype  # pyrefly: ignore[no-any-return-implicit]
     elif isinstance(dtype, (np.dtype, ExtensionDtype)):
         return dtype
 
@@ -1884,7 +1884,7 @@ def pandas_dtype(dtype) -> DtypeObj:
                 stacklevel=find_stack_level(),
             )
             result = result()
-        return result
+        return result  # pyrefly: ignore[no-any-return-implicit]
 
     # try a numpy dtype
     # raise a consistent TypeError if failed

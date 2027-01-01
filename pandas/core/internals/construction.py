@@ -178,7 +178,10 @@ def arrays_to_mgr(
     axes = [columns, index]
 
     return create_block_manager_from_column_arrays(
-        arrays, axes, consolidate=consolidate, refs=refs
+        arrays,
+        axes,
+        consolidate=consolidate,
+        refs=refs,  # pyrefly: ignore[bad-argument-type]
     )
 
 
@@ -270,7 +273,7 @@ def ndarray_to_mgr(
             # error: No overload variant of "__getitem__" of "ExtensionArray"
             # matches argument type "Tuple[slice, int]"
             values = [
-                values[:, n]  # type: ignore[call-overload]
+                values[:, n]  # type: ignore[call-overload]  # pyrefly: ignore[bad-index]
                 for n in range(values.shape[1])
             ]
         else:
@@ -313,7 +316,7 @@ def ndarray_to_mgr(
         if copy:
             values = values.copy()
         if values.ndim == 1:
-            values = values.reshape(-1, 1)
+            values = values.reshape(-1, 1)  # pyrefly: ignore[missing-attribute]
 
     elif isinstance(values, (ABCSeries, Index)):
         if copy:
@@ -321,7 +324,7 @@ def ndarray_to_mgr(
         else:
             values = values._values
 
-        values = _ensure_2d(values)
+        values = _ensure_2d(values)  # pyrefly: ignore[bad-argument-type]
 
     elif isinstance(values, (np.ndarray, ExtensionArray)):
         # drop subclass info
@@ -356,7 +359,7 @@ def ndarray_to_mgr(
         values.shape[0], values.shape[1], index=index, columns=columns
     )
 
-    _check_values_indices_shape_match(values, index, columns)
+    _check_values_indices_shape_match(values, index, columns)  # pyrefly: ignore[bad-argument-type]
 
     values = values.T
 
@@ -613,7 +616,7 @@ def dict_to_mgr(
             for col_dtype in col_dtypes
         ]
         midxs = set()
-        data_keys = ensure_index(data.keys())  # type: ignore[arg-type]
+        data_keys = ensure_index(data.keys())  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
         data_values = list(data.values())
 
         for i, column in enumerate(columns):
@@ -825,7 +828,7 @@ def _homogenize(
                     val = Series(val).reindex(index)._values
                 else:
                     # Fast path: use lib.fast_multiget for dicts without missing keys
-                    val = lib.fast_multiget(val, oindex._values, default=np.nan)  # type: ignore[arg-type]
+                    val = lib.fast_multiget(val, oindex._values, default=np.nan)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
 
             arr = sanitize_array(val, index, dtype=val_dtype, copy=False)
             if (
@@ -893,7 +896,7 @@ def _extract_index(data) -> Index:
             )
         raw_length = raw_lengths.pop()
         if have_series:
-            if raw_length != len(index):
+            if raw_length != len(index):  # pyrefly: ignore[unbound-name]
                 msg = (
                     f"array length {raw_length} does not match index "
                     f"length {len(index)}"
@@ -902,7 +905,7 @@ def _extract_index(data) -> Index:
         else:
             index = default_index(raw_length)
 
-    return ensure_index(index)
+    return ensure_index(index)  # pyrefly: ignore[unbound-name]
 
 
 def reorder_arrays(
@@ -1041,7 +1044,7 @@ def to_arrays(
                 arrays = [data[:, idx] for idx in range(data.shape[1])]
                 if columns is None:
                     columns = default_index(data.shape[1])
-                return arrays, columns
+                return arrays, columns  # pyrefly: ignore[bad-return]
         return [], ensure_index([])
 
     elif isinstance(data, np.ndarray) and data.dtype.names is not None:
@@ -1057,7 +1060,7 @@ def to_arrays(
         arrays = [data[:, idx] for idx in range(data.shape[1])]
         if columns is None:
             columns = default_index(data.shape[1])
-        return arrays, columns
+        return arrays, columns  # pyrefly: ignore[bad-return]
 
     if isinstance(data[0], (list, tuple)):
         arr = _list_to_arrays(data)
@@ -1098,11 +1101,11 @@ def to_arrays(
                 constructor([row[col_idx] for row in data], dtype=common_dtype)
                 for col_idx in range(ncols)
             ]
-            columns = _validate_or_indexify_columns(arrays, columns)
+            columns = _validate_or_indexify_columns(arrays, columns)  # pyrefly: ignore[bad-argument-type]
             return arrays, columns
 
         data = [tuple(x) for x in data]
-        arr = _list_to_arrays(data, check_ragged=not has_str_rows)
+        arr = _list_to_arrays(data, check_ragged=not has_str_rows)  # pyrefly: ignore[bad-argument-type]
 
     content, columns = _finalize_columns_and_data(arr, columns, dtype)
     return content, columns
@@ -1391,7 +1394,7 @@ def convert_object_array(
                 if arr.dtype == np.dtype("O"):
                     # i.e. maybe_convert_objects didn't convert
                     convert_to_nullable_dtype = dtype_backend is not lib.no_default
-                    arr = lib.maybe_convert_objects(
+                    arr = lib.maybe_convert_objects(  # pyrefly: ignore[no-matching-overload]
                         arr,
                         # Here we do not convert numeric dtypes, as if we wanted that,
                         #  numpy would have done it for us.
@@ -1422,7 +1425,7 @@ def convert_object_array(
                 # Here we know:
                 #  1) dtype.kind in "mM" and
                 #  2) arr is either object or numeric dtype
-                arr = maybe_cast_to_datetime(arr, dtype)
+                arr = maybe_cast_to_datetime(arr, dtype)  # pyrefly: ignore[bad-argument-type]
 
         return arr
 

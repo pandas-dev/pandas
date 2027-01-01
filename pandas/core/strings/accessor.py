@@ -295,9 +295,9 @@ class StringMethods(NoNewAttributesMixin):
 
                 from pandas.core.arrays.arrow.array import ArrowExtensionArray
 
-                value_lengths = pa.compute.list_value_length(result._pa_array)
-                max_len = pa.compute.max(value_lengths).as_py()
-                min_len = pa.compute.min(value_lengths).as_py()
+                value_lengths = pa.compute.list_value_length(result._pa_array)  # pyrefly: ignore[missing-attribute]
+                max_len = pa.compute.max(value_lengths).as_py()  # pyrefly: ignore[missing-attribute]
+                min_len = pa.compute.min(value_lengths).as_py()  # pyrefly: ignore[missing-attribute]
                 if max_len is None:
                     # No non-null rows to take a width from. Match the
                     # object-dtype path below, which expands an all-NA result
@@ -313,7 +313,7 @@ class StringMethods(NoNewAttributesMixin):
                 if min_len < max_len:
                     # append nulls to each scalar list element up to max_len
                     result = ArrowExtensionArray(
-                        pa.compute.list_slice(
+                        pa.compute.list_slice(  # pyrefly: ignore[missing-attribute]
                             result._pa_array,
                             start=0,
                             stop=max_len,
@@ -323,7 +323,7 @@ class StringMethods(NoNewAttributesMixin):
                 if name is None:
                     name = range(max_len)
                 result = (
-                    pa.compute.list_flatten(result._pa_array)
+                    pa.compute.list_flatten(result._pa_array)  # pyrefly: ignore[missing-attribute]
                     .to_numpy()
                     .reshape(len(result), max_len)
                 )
@@ -479,7 +479,7 @@ class StringMethods(NoNewAttributesMixin):
                 ):
                     los: list[Series] = []
                     while others:  # iterate through list and append each element
-                        los = los + self._get_series_list(others.pop(0))
+                        los = los + self._get_series_list(others.pop(0))  # pyrefly: ignore[bad-assignment]
                     return los
                 # ... or just strings
                 elif all(not is_list_like(x) for x in others):
@@ -934,7 +934,7 @@ class StringMethods(NoNewAttributesMixin):
         """
         if regex is not None:
             validate_bool_kwarg(regex, "regex")
-            regex = bool(regex)
+            regex = bool(regex)  # pyrefly: ignore[unnecessary-type-conversion]
         if regex is False and is_re(pat):
             raise ValueError(
                 "Cannot use a compiled regex as replacement pattern with regex=False"
@@ -943,7 +943,7 @@ class StringMethods(NoNewAttributesMixin):
             regex = True
         result = self._data.array._str_split(pat, n, expand, regex)
         if self._data.dtype == "category":
-            dtype = self._data.dtype.categories.dtype if expand else object
+            dtype = self._data.dtype.categories.dtype if expand else object  # pyrefly: ignore[missing-attribute]
         else:
             dtype = object if self._data.dtype == object else None
         return self._wrap_result(
@@ -1080,7 +1080,7 @@ class StringMethods(NoNewAttributesMixin):
         """
         result = self._data.array._str_rsplit(pat, n=n)
         if self._data.dtype == "category":
-            dtype = self._data.dtype.categories.dtype if expand else object
+            dtype = self._data.dtype.categories.dtype if expand else object  # pyrefly: ignore[missing-attribute]
         else:
             dtype = object if self._data.dtype == object else None
         return self._wrap_result(
@@ -1172,7 +1172,7 @@ class StringMethods(NoNewAttributesMixin):
         """
         result = self._data.array._str_partition(sep, expand)
         if self._data.dtype == "category":
-            dtype = self._data.dtype.categories.dtype if expand else object
+            dtype = self._data.dtype.categories.dtype if expand else object  # pyrefly: ignore[missing-attribute]
         else:
             dtype = object if self._data.dtype == object else None
         return self._wrap_result(
@@ -1264,7 +1264,7 @@ class StringMethods(NoNewAttributesMixin):
         """
         result = self._data.array._str_rpartition(sep, expand)
         if self._data.dtype == "category":
-            dtype = self._data.dtype.categories.dtype if expand else object
+            dtype = self._data.dtype.categories.dtype if expand else object  # pyrefly: ignore[missing-attribute]
         else:
             dtype = object if self._data.dtype == object else None
         return self._wrap_result(
@@ -1543,7 +1543,7 @@ class StringMethods(NoNewAttributesMixin):
         """
         validate_bool_kwarg(regex, "regex")
         if regex is not None:
-            regex = bool(regex)
+            regex = bool(regex)  # pyrefly: ignore[unnecessary-type-conversion]
         if regex:
             try:
                 has_groups = re.compile(pat).groups
@@ -1826,9 +1826,9 @@ class StringMethods(NoNewAttributesMixin):
 
         validate_bool_kwarg(regex, "regex")
         if regex is not None:
-            regex = bool(regex)
+            regex = bool(regex)  # pyrefly: ignore[unnecessary-type-conversion]
         is_compiled_re = is_re(pat)
-        if regex or regex is None:
+        if regex or regex is None:  # pyrefly: ignore[unnecessary-comparison]
             if is_compiled_re and (case is not None or flags != 0):
                 raise ValueError(
                     "case and flags cannot be set when pat is a compiled regex"
@@ -4817,7 +4817,7 @@ def cat_safe(list_of_columns: list[npt.NDArray[np.object_]], sep: str):
                     "strings (or missing values). Offending values found in "
                     f"column {dtype}"
                 ) from None
-    return result
+    return result  # pyrefly: ignore[unbound-name]
 
 
 def cat_core(list_of_columns: list[npt.NDArray[np.object_]], sep: str):
@@ -4925,7 +4925,7 @@ def str_extractall(arr, pat, flags: int = 0) -> DataFrame:
     result = arr._constructor_expanddim(
         match_list, index=index, columns=columns, dtype=dtype
     )
-    return result
+    return result  # pyrefly: ignore[no-any-return-implicit]
 
 
 def _preprocess_regex_pattern(
@@ -4993,4 +4993,4 @@ def _preprocess_regex_pattern(
             #  rejects still reach the pyarrow kernels. GH#63108
             pat = re.compile(pat, flags=flags)
 
-    return pat, cast("bool", case)
+    return pat, cast("bool", case)  # pyrefly: ignore[redundant-cast]

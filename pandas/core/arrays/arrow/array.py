@@ -351,7 +351,7 @@ def _is_nested_storage(pa_type: pa.DataType) -> bool:
     """
     if isinstance(pa_type, pa.BaseExtensionType):
         pa_type = pa_type.storage_type
-    return pa.types.is_nested(pa_type)
+    return pa.types.is_nested(pa_type)  # pyrefly: ignore[no-any-return-implicit]
 
 
 def _is_varbinary_type(pa_type: pa.DataType) -> bool:
@@ -363,7 +363,7 @@ def _is_varbinary_type(pa_type: pa.DataType) -> bool:
     Other offset-carrying layouts such as list and map are unaffected.
     """
     return (
-        pa.types.is_string(pa_type)
+        pa.types.is_string(pa_type)  # pyrefly: ignore[no-any-return-implicit]
         or pa.types.is_large_string(pa_type)
         or pa.types.is_binary(pa_type)
         or pa.types.is_large_binary(pa_type)
@@ -603,7 +603,7 @@ class ArrowExtensionArray(
     # results from calls to methods decorated with cache_readonly get added here
     _cache: dict[str, pa.ChunkedArray]
 
-    def __init__(self, values: pa.Array | pa.ChunkedArray) -> None:
+    def __init__(self, values: pa.Array | pa.ChunkedArray) -> None:  # pyrefly: ignore[missing-super-call]
         if not HAS_PYARROW:
             msg = (
                 f"pyarrow>={PYARROW_MIN_VERSION} is required for PyArrow "
@@ -786,7 +786,7 @@ class ArrowExtensionArray(
     def _cast_pointwise_result(self, values) -> ArrayLike:
         if len(values) == 0:
             # Retain our dtype
-            return self[:0].copy()
+            return self[:0].copy()  # pyrefly: ignore[no-any-return-implicit]
 
         try:
             if self.dtype.kind in "iufc" and not is_nan_na():
@@ -846,7 +846,7 @@ class ArrowExtensionArray(
             if arr.type.tz == self._pa_array.type.tz:
                 try:
                     arr = arr.cast(self._pa_array.type)
-                except pa.lib.ArrowInvalid:
+                except pa.lib.ArrowInvalid:  # pyrefly: ignore[missing-attribute]
                     # GH#62523 a finer-resolution result can't be cast down to
                     #  the original coarser unit without losing data; keep the
                     #  inferred unit rather than raising
@@ -857,20 +857,20 @@ class ArrowExtensionArray(
         elif pa.types.is_time(arr.type) and pa.types.is_time(self._pa_array.type):
             try:
                 arr = arr.cast(self._pa_array.type)
-            except pa.lib.ArrowInvalid:
+            except pa.lib.ArrowInvalid:  # pyrefly: ignore[missing-attribute]
                 # GH#62523 as above for the timestamp branch
                 pass
         elif pa.types.is_decimal(arr.type) and pa.types.is_decimal(self._pa_array.type):
             try:
                 arr = arr.cast(self._pa_array.type)
-            except pa.lib.ArrowInvalid:
+            except pa.lib.ArrowInvalid:  # pyrefly: ignore[missing-attribute]
                 # GH#62523 rescaling to the original decimal type would lose
                 #  data; keep the inferred precision/scale rather than raising
                 pass
         elif pa.types.is_integer(arr.type) and pa.types.is_integer(self._pa_array.type):
             try:
                 arr = arr.cast(self._pa_array.type)
-            except pa.lib.ArrowInvalid:
+            except pa.lib.ArrowInvalid:  # pyrefly: ignore[missing-attribute]
                 # e.g. test_combine_add if we can't cast
                 pass
         elif pa.types.is_floating(arr.type) and pa.types.is_floating(
@@ -878,7 +878,7 @@ class ArrowExtensionArray(
         ):
             try:
                 arr = arr.cast(self._pa_array.type)
-            except pa.lib.ArrowInvalid:
+            except pa.lib.ArrowInvalid:  # pyrefly: ignore[missing-attribute]
                 # e.g. test_combine_add if we can't cast
                 pass
 
@@ -1017,7 +1017,7 @@ class ArrowExtensionArray(
             # e.g. StringArray
             if copy:
                 value = value.copy()
-            pa_array = value.__arrow_array__()
+            pa_array = value.__arrow_array__()  # pyrefly: ignore[missing-attribute]
 
         else:
             if (
@@ -1091,7 +1091,7 @@ class ArrowExtensionArray(
                         mask = isna(arr_value)
                 except ValueError:
                     # Ragged data that numpy raises on
-                    arr_value = construct_1d_object_array_from_listlike(value)
+                    arr_value = construct_1d_object_array_from_listlike(value)  # pyrefly: ignore[bad-argument-type]
                     mask = isna(arr_value)
             elif (
                 getattr(value, "dtype", None) is None or value.dtype.kind not in "iumMf"
@@ -1223,7 +1223,7 @@ class ArrowExtensionArray(
                     "boolean arrays are valid indices."
                 )
         elif isinstance(item, tuple):
-            item = unpack_tuple_and_ellipses(item)
+            item = unpack_tuple_and_ellipses(item)  # pyrefly: ignore[bad-assignment]
 
         if item is Ellipsis:
             # TODO: should be handled by pyarrow?
@@ -1425,13 +1425,13 @@ class ArrowExtensionArray(
                 raise ValueError("Lengths must match to compare")
             try:
                 boxed = self._box_pa(other)
-            except (pa.lib.ArrowInvalid, pa.lib.ArrowTypeError):
+            except (pa.lib.ArrowInvalid, pa.lib.ArrowTypeError):  # pyrefly: ignore[missing-attribute]
                 # e.g. GH#60228 [1, "b"] we have to operate pointwise
                 # error: Argument 1 to "construct_1d_object_array_from_listlike"
                 # has incompatible type "ExtensionArray | ndarray[Any, Any] |
                 # list[Any] | range"; expected "Collection[Any]"
                 other_arr = construct_1d_object_array_from_listlike(
-                    other  # type: ignore[arg-type]
+                    other  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
                 )
                 if pa.types.is_nested(ltype):
                     # GH#62682 numpy broadcasts e.g. [1] == np.int64(1) to an array
@@ -1468,9 +1468,9 @@ class ArrowExtensionArray(
                 try:
                     result = pc_func(self._pa_array, self._box_pa(other))
                 except (
-                    pa.lib.ArrowNotImplementedError,
-                    pa.lib.ArrowInvalid,
-                    pa.lib.ArrowTypeError,
+                    pa.lib.ArrowNotImplementedError,  # pyrefly: ignore[missing-attribute]
+                    pa.lib.ArrowInvalid,  # pyrefly: ignore[missing-attribute]
+                    pa.lib.ArrowTypeError,  # pyrefly: ignore[missing-attribute]
                 ):
                     mask = isna(self) | isna(other)
                     valid = ~mask
@@ -1560,7 +1560,7 @@ class ArrowExtensionArray(
                     raise TypeError(
                         self._op_method_error_message(other_original, op)
                     ) from err
-                return self._from_pyarrow_array(result)
+                return self._from_pyarrow_array(result)  # pyrefly: ignore[unbound-name]
             elif op in [operator.mul, roperator.rmul]:
                 binary = self._pa_array
                 integral = other
@@ -1669,7 +1669,7 @@ class ArrowExtensionArray(
                 Pandas4Warning,
                 stacklevel=find_stack_level(),
             )
-            return op(other, self.astype(bool))
+            return op(other, self.astype(bool))  # pyrefly: ignore[no-any-return-implicit]
         else:
             return self._evaluate_op_method(other, op, ARROW_LOGICAL_FUNCS)
 
@@ -1766,7 +1766,7 @@ class ArrowExtensionArray(
         """
         return len(self._pa_array)
 
-    def __contains__(self, key) -> bool:
+    def __contains__(self, key) -> bool:  # pyrefly: ignore[bad-override-param-name]
         # https://github.com/pandas-dev/pandas/pull/51307#issuecomment-1426372604
         if isna(key) and key is not self.dtype.na_value:
             if lib.is_float(key) and is_nan_na():
@@ -1878,7 +1878,7 @@ class ArrowExtensionArray(
         <NA>
         """
         nv.validate_any((), kwargs)
-        return self._reduce("any", skipna=skipna, axis=axis)
+        return self._reduce("any", skipna=skipna, axis=axis)  # pyrefly: ignore[bad-return]
 
     @overload
     def all(
@@ -1958,7 +1958,7 @@ class ArrowExtensionArray(
         False
         """
         nv.validate_all((), kwargs)
-        return self._reduce("all", skipna=skipna, axis=axis)
+        return self._reduce("all", skipna=skipna, axis=axis)  # pyrefly: ignore[bad-return]
 
     def argsort(
         self,
@@ -2006,7 +2006,7 @@ class ArrowExtensionArray(
             # For empty or all null, pyarrow returns -1 but pandas expects TypeError
             # For skipna=False and data w/ null, pandas expects NotImplementedError
             # let ExtensionArray.arg{max|min} raise
-            return getattr(super(), f"arg{method}")(skipna=skipna)
+            return getattr(super(), f"arg{method}")(skipna=skipna)  # pyrefly: ignore[no-any-return-explicit]
 
         data = self._pa_array
         if pa.types.is_duration(data.type):
@@ -2934,7 +2934,7 @@ class ArrowExtensionArray(
         else:
             pa_dtype = to_concat[0].dtype.pyarrow_dtype
         arr = pa.chunked_array(chunks, type=pa_dtype)
-        return to_concat[0]._from_pyarrow_array(arr)
+        return to_concat[0]._from_pyarrow_array(arr)  # pyrefly: ignore[no-any-return-implicit]
 
     def _accumulate(
         self, name: str, *, skipna: bool = True, **kwargs
@@ -3134,7 +3134,7 @@ class ArrowExtensionArray(
 
         if name == "sem":
 
-            def pyarrow_meth(data, skip_nulls, **kwargs):  # pyright: ignore[reportRedeclaration]
+            def pyarrow_meth(data, skip_nulls, **kwargs):
                 numerator = pc.stddev(data, skip_nulls=skip_nulls, **kwargs)
                 denominator = pc.sqrt_checked(pc.count(self._pa_array))
                 return pc.divide_checked(numerator, denominator)
@@ -3305,7 +3305,7 @@ class ArrowExtensionArray(
         else:
             return pa_result
 
-    def sum(
+    def sum(  # pyrefly: ignore[bad-override]
         self,
         *,
         skipna: bool = True,
@@ -3434,7 +3434,7 @@ class ArrowExtensionArray(
         ):
             return super()._explode()
         values = self
-        counts = pa.compute.list_value_length(values._pa_array)
+        counts = pa.compute.list_value_length(values._pa_array)  # pyrefly: ignore[missing-attribute]
         counts = counts.fill_null(1).to_numpy()
         fill_value = pa.scalar([None], type=self._pa_array.type)
         mask = counts == 0
@@ -3446,7 +3446,7 @@ class ArrowExtensionArray(
             counts = counts.copy()
             counts[mask] = 1
         values = values.fillna(fill_value)
-        values = self._from_pyarrow_array(pa.compute.list_flatten(values._pa_array))
+        values = self._from_pyarrow_array(pa.compute.list_flatten(values._pa_array))  # pyrefly: ignore[missing-attribute]
         return values, counts
 
     def __setitem__(self, key, value) -> None:
@@ -3660,7 +3660,7 @@ class ArrowExtensionArray(
             # If the type doesn't support comparison, e.g. list types
             return False
 
-    def _rank(
+    def _rank(  # pyrefly: ignore[bad-override]
         self,
         *,
         axis: AxisInt = 0,
@@ -4371,7 +4371,7 @@ class ArrowExtensionArray(
         ]
 
     def _convert_bool_result(self, result, na=lib.no_default, method_name=None):
-        if na is not lib.no_default and not isna(na):  # pyright: ignore [reportGeneralTypeIssues]
+        if na is not lib.no_default and not isna(na):
             result = result.fill_null(na)
         return self._from_pyarrow_array(result)
 
@@ -4396,7 +4396,7 @@ class ArrowExtensionArray(
     def _apply_re_fallback(self, func: Callable[..., Any], pa_type: pa.DataType):
         return pa.chunked_array(self._apply_elementwise(func), type=pa_type)
 
-    def _str_contains(
+    def _str_contains(  # pyrefly: ignore[bad-override]
         self,
         pat: str | re.Pattern[str],
         case: bool = True,
@@ -4414,14 +4414,14 @@ class ArrowExtensionArray(
             elif case:
                 func = lambda val: pat in val
             else:
-                upper_pat = pat.upper()  # type: ignore[union-attr]
+                upper_pat = pat.upper()  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
                 func = lambda val: upper_pat in val.upper()
             result = self._apply_re_fallback(func, pa.bool_())
             return self._convert_bool_result(result, na=na, method_name="contains")
 
         return ArrowStringArrayMixin._str_contains(self, pat, case, flags, na, regex)
 
-    def _str_match(
+    def _str_match(  # pyrefly: ignore[bad-override]
         self,
         pat: str | re.Pattern[str],
         case: bool = True,
@@ -4437,7 +4437,7 @@ class ArrowExtensionArray(
 
         return ArrowStringArrayMixin._str_match(self, pat, case, na)
 
-    def _str_fullmatch(
+    def _str_fullmatch(  # pyrefly: ignore[bad-override]
         self,
         pat: str | re.Pattern[str],
         case: bool = True,
@@ -4503,7 +4503,7 @@ class ArrowExtensionArray(
                 self._apply_re_fallback(func, self._pa_array.type)
             )
 
-        return ArrowStringArrayMixin._str_replace(
+        return ArrowStringArrayMixin._str_replace(  # pyrefly: ignore[bad-return]
             self, pat, repl, n, case, flags, regex
         )
 
@@ -4615,7 +4615,7 @@ class ArrowExtensionArray(
         split = pc.split_pattern(self._pa_array, sep)
         flattened_values = pc.list_flatten(split)
         uniques = flattened_values.unique()
-        uniques_sorted = uniques.take(pa.compute.array_sort_indices(uniques))
+        uniques_sorted = uniques.take(pa.compute.array_sort_indices(uniques))  # pyrefly: ignore[missing-attribute]
         lengths = pc.list_value_length(split).fill_null(0).to_numpy()
         n_rows = len(self)
         n_cols = len(uniques)
@@ -5203,7 +5203,7 @@ class ArrowExtensionArray(
             "raise": "raise",
             "shift_backward": "earliest",
             "shift_forward": "latest",
-        }.get(
+        }.get(  # pyrefly: ignore[no-matching-overload]
             nonexistent,  # type: ignore[arg-type]
             None,
         )
@@ -5239,7 +5239,7 @@ def _truncates_to_integer(value) -> bool:
     if lib.is_integer(value):
         return False
     if isinstance(value, Decimal):
-        if isna(value):
+        if isna(value):  # pyrefly: ignore[invalid-argument]
             return False
         return not value.is_finite() or value != value.to_integral_value()
     if isinstance(value, Rational):

@@ -259,7 +259,7 @@ def _is_unexpected_warning(
     if actual_warning and not expected_warning:
         return True
     expected_warning = cast("type[Warning]", expected_warning)
-    return bool(not issubclass(actual_warning.category, expected_warning))
+    return bool(not issubclass(actual_warning.category, expected_warning))  # pyrefly: ignore[unnecessary-type-conversion]
 
 
 def _assert_raised_with_correct_stacklevel(
@@ -268,9 +268,9 @@ def _assert_raised_with_correct_stacklevel(
     # https://stackoverflow.com/questions/17407119/python-inspect-stack-is-slow
     frame = inspect.currentframe()
     for _ in range(4):
-        frame = frame.f_back  # type: ignore[union-attr]
+        frame = frame.f_back  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
     try:
-        caller_filename = inspect.getfile(frame)  # type: ignore[arg-type]
+        caller_filename = inspect.getfile(frame)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
     finally:
         # See note in
         # https://docs.python.org/3/library/inspect.html#inspect.Traceback

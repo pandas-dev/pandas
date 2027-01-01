@@ -46,8 +46,8 @@ if TYPE_CHECKING:
 
 
 class NumericDtype(BaseMaskedDtype):
-    _default_np_dtype: np.dtype
-    _checker: Callable[[Any], bool]  # is_foo_dtype
+    _default_np_dtype: np.dtype  # pyrefly: ignore[uninitialized-instance-variable]
+    _checker: Callable[[Any], bool]  # is_foo_dtype  # pyrefly: ignore[uninitialized-instance-variable]
 
     def __repr__(self) -> str:
         return f"{self.name}Dtype()"
@@ -276,7 +276,7 @@ class NumericArray(BaseMaskedArray):
     Base class for IntegerArray and FloatingArray.
     """
 
-    _dtype_cls: type[NumericDtype]
+    _dtype_cls: type[NumericDtype]  # pyrefly: ignore[uninitialized-instance-variable]
 
     def __init__(
         self, values: np.ndarray, mask: npt.NDArray[np.bool_], copy: bool = False
@@ -308,7 +308,7 @@ class NumericArray(BaseMaskedArray):
         return mapping[self._data.dtype]
 
     @classmethod
-    def _coerce_to_array(
+    def _coerce_to_array(  # pyrefly: ignore[bad-override-param-name]
         cls, value, *, dtype: DtypeObj, copy: bool = False
     ) -> tuple[np.ndarray, np.ndarray]:
         dtype_cls = cls._dtype_cls

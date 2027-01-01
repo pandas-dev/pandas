@@ -283,7 +283,7 @@ def to_json(
 
 
 class Writer(ABC):
-    _default_orient: str
+    _default_orient: str  # pyrefly: ignore[uninitialized-instance-variable]
 
     def __init__(
         self,
@@ -1013,7 +1013,7 @@ def read_json(
         # Type[int], Type[complex], Type[bool], Type[object], Dict[Hashable,
         # Union[ExtensionDtype, Union[str, dtype[Any]], Type[str], Type[float],
         # Type[int], Type[complex], Type[bool], Type[object]]], None]")
-        dtype = True  # type: ignore[assignment]
+        dtype = True  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
     if convert_axes is None and orient != "table":
         convert_axes = True
 
@@ -1343,7 +1343,7 @@ class JsonReader(abc.Iterator[DataFrame | Series], Generic[FrameSeriesStrT]):
                 data_lines = data.split("\n")
                 obj = self._get_object_parser(self._combine_lines(data_lines))
         else:
-            obj = self._get_object_parser(self.data)
+            obj = self._get_object_parser(self.data)  # pyrefly: ignore[bad-argument-type]
         if self.dtype_backend is not lib.no_default:
             with option_context("future.distinguish_nan_and_na", False):
                 return obj.convert_dtypes(dtype_backend=self.dtype_backend)
@@ -1367,11 +1367,11 @@ class JsonReader(abc.Iterator[DataFrame | Series], Generic[FrameSeriesStrT]):
             "dtype_backend": self.dtype_backend,
         }
         if typ == "frame":
-            return FrameParser(json, **kwargs).parse()
+            return FrameParser(json, **kwargs).parse()  # pyrefly: ignore[bad-argument-type]
         elif typ == "series":
             if not isinstance(dtype, bool):
                 kwargs["dtype"] = dtype
-            return SeriesParser(json, **kwargs).parse()
+            return SeriesParser(json, **kwargs).parse()  # pyrefly: ignore[bad-argument-type]
         else:
             raise ValueError(f"{typ=} must be 'frame' or 'series'.")
 
@@ -1464,8 +1464,8 @@ class JsonReader(abc.Iterator[DataFrame | Series], Generic[FrameSeriesStrT]):
 
 
 class Parser:
-    _split_keys: tuple[str, ...]
-    _default_orient: str
+    _split_keys: tuple[str, ...]  # pyrefly: ignore[uninitialized-instance-variable]
+    _default_orient: str  # pyrefly: ignore[uninitialized-instance-variable]
 
     _STAMP_UNITS = ("s", "ms", "us", "ns")
     _MIN_STAMPS = {
@@ -1738,7 +1738,7 @@ class Parser:
                     # all units failed to cast to ns (eg with mixed string / int)
                     # but to_datetime still returned a result -> use this this
                     # result (with the last unit) and re-emit any warning
-                    _reemit_parse_warnings(record)
+                    _reemit_parse_warnings(record)  # pyrefly: ignore[unbound-name]
                     data = converted
         return data
 
@@ -1803,7 +1803,7 @@ class SeriesParser(Parser):
         else:
             return Series(data)
 
-    def _try_convert_types(self, obj: Series) -> Series:
+    def _try_convert_types(self, obj: Series) -> Series:  # pyrefly: ignore[bad-override]
         # unlike frame columns, there is no name to suggest dates, and
         #  all-missing values are no evidence of them (GH#35464)
         convert_dates = False if obj.isna().all() else self.convert_dates
@@ -1850,7 +1850,7 @@ class FrameParser(Parser):
                 ujson_loads(json, precise_float=self.precise_float), dtype=None
             )
 
-    def _try_convert_types(self, obj: DataFrame) -> DataFrame:
+    def _try_convert_types(self, obj: DataFrame) -> DataFrame:  # pyrefly: ignore[bad-override]
         arrays = []
         for col_label, series in obj.items():
             result, _ = self._try_convert_data(

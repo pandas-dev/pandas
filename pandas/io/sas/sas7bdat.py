@@ -216,11 +216,11 @@ class SAS7BDATReader(SASReader):
         are skipped during parsing.
     """
 
-    _int_length: int
+    _int_length: int  # pyrefly: ignore[uninitialized-instance-variable]
     _cached_page: bytes | None
-    _string_chunk: np.ndarray
-    _str_offsets: np.ndarray
-    _str_valid: np.ndarray
+    _string_chunk: np.ndarray  # pyrefly: ignore[uninitialized-instance-variable]
+    _str_offsets: np.ndarray  # pyrefly: ignore[uninitialized-instance-variable]
+    _str_valid: np.ndarray  # pyrefly: ignore[uninitialized-instance-variable]
     encoding: str | None
 
     def __init__(
@@ -406,11 +406,11 @@ class SAS7BDATReader(SASReader):
         # Get alignment information
         buf = self._read_bytes(const.align_1_offset, const.align_1_length)
         if buf == const.u64_byte_checker_value:
-            self.U64 = True
+            self.U64 = True  # pyrefly: ignore[implicitly-defined-attribute]
             self._int_length = 8
-            self._page_bit_offset = const.page_bit_offset_x64
-            self._subheader_pointer_length = const.subheader_pointer_length_x64
-            self._page_deleted_pointer_offset = const.page_deleted_pointer_offset_x64
+            self._page_bit_offset = const.page_bit_offset_x64  # pyrefly: ignore[implicitly-defined-attribute]
+            self._subheader_pointer_length = const.subheader_pointer_length_x64  # pyrefly: ignore[implicitly-defined-attribute]
+            self._page_deleted_pointer_offset = const.page_deleted_pointer_offset_x64  # pyrefly: ignore[implicitly-defined-attribute]
         else:
             self.U64 = False
             self._page_bit_offset = const.page_bit_offset_x86
@@ -426,8 +426,8 @@ class SAS7BDATReader(SASReader):
         # Get endianness information
         buf = self._read_bytes(const.endianness_offset, const.endianness_length)
         if buf == b"\x01":
-            self.byte_order = "<"
-            self.need_byteswap = sys.byteorder == "big"
+            self.byte_order = "<"  # pyrefly: ignore[implicitly-defined-attribute]
+            self.need_byteswap = sys.byteorder == "big"  # pyrefly: ignore[implicitly-defined-attribute]
         else:
             self.byte_order = ">"
             self.need_byteswap = sys.byteorder == "little"
@@ -435,7 +435,7 @@ class SAS7BDATReader(SASReader):
         # Get encoding information
         buf = self._read_bytes(const.encoding_offset, const.encoding_length)[0]
         if buf in const.encoding_names:
-            self.inferred_encoding = const.encoding_names[buf]
+            self.inferred_encoding = const.encoding_names[buf]  # pyrefly: ignore[implicitly-defined-attribute]
         else:
             self.inferred_encoding = f"unknown (code={buf})"
         if self.encoding == "infer":
@@ -449,13 +449,13 @@ class SAS7BDATReader(SASReader):
         x = self._read_float(
             const.date_created_offset + align1, const.date_created_length
         )
-        self.date_created = epoch + pd.to_timedelta(x, unit="s")
+        self.date_created = epoch + pd.to_timedelta(x, unit="s")  # pyrefly: ignore[implicitly-defined-attribute]
         x = self._read_float(
             const.date_modified_offset + align1, const.date_modified_length
         )
-        self.date_modified = epoch + pd.to_timedelta(x, unit="s")
+        self.date_modified = epoch + pd.to_timedelta(x, unit="s")  # pyrefly: ignore[implicitly-defined-attribute]
 
-        self.header_length = self._read_uint(
+        self.header_length = self._read_uint(  # pyrefly: ignore[implicitly-defined-attribute]
             const.header_size_offset + align1, const.header_size_length
         )
 
@@ -465,7 +465,7 @@ class SAS7BDATReader(SASReader):
         if len(self._cached_page) != self.header_length:
             raise ValueError("The SAS7BDAT file appears to be truncated.")
 
-        self._page_length = self._read_uint(
+        self._page_length = self._read_uint(  # pyrefly: ignore[implicitly-defined-attribute]
             const.page_size_offset + align1, const.page_size_length
         )
 
@@ -542,7 +542,7 @@ class SAS7BDATReader(SASReader):
             done = self._process_page_meta()
         self._resolve_column_text()
 
-        self._column_convert_types: list[str | None] = []
+        self._column_convert_types: list[str | None] = []  # pyrefly: ignore[implicitly-defined-attribute]
         for j in range(self.column_count):
             fmt = self.column_formats[j]
             # With convert_header_text=False the format is still bytes, which
@@ -558,8 +558,8 @@ class SAS7BDATReader(SASReader):
 
         positions = self._column_positions(self._columns, self.column_names, self.index)
         # sas.pyx ends a row at its first zero-length column, so keep file order
-        self._used_columns = sorted(positions)
-        self._output_columns = [self.column_names[j] for j in positions]
+        self._used_columns = sorted(positions)  # pyrefly: ignore[implicitly-defined-attribute]
+        self._output_columns = [self.column_names[j] for j in positions]  # pyrefly: ignore[implicitly-defined-attribute]
 
         # The default also governs header text, which is decoded either way, so
         #  a numeric-only file with non-ascii column names changes too
@@ -587,18 +587,18 @@ class SAS7BDATReader(SASReader):
             self._process_page_metadata()
         is_data_page = self._current_page_type == const.page_data_type
         is_mix_page = self._current_page_type == const.page_mix_type
-        return bool(is_data_page or is_mix_page or self._data_subheader_count > 0)
+        return bool(is_data_page or is_mix_page or self._data_subheader_count > 0)  # pyrefly: ignore[unnecessary-type-conversion]
 
     def _read_page_header(self) -> None:
         bit_offset = self._page_bit_offset
         tx = const.page_type_offset + bit_offset
-        self._current_page_type = (
+        self._current_page_type = (  # pyrefly: ignore[implicitly-defined-attribute]
             self._read_uint(tx, const.page_type_length) & const.page_type_mask2
         )
         tx = const.block_count_offset + bit_offset
-        self._current_page_block_count = self._read_uint(tx, const.block_count_length)
+        self._current_page_block_count = self._read_uint(tx, const.block_count_length)  # pyrefly: ignore[implicitly-defined-attribute]
         tx = const.subheader_count_offset + bit_offset
-        self._current_page_subheaders_count = self._read_uint(
+        self._current_page_subheaders_count = self._read_uint(  # pyrefly: ignore[implicitly-defined-attribute]
             tx, const.subheader_count_length
         )
 
@@ -623,7 +623,7 @@ class SAS7BDATReader(SASReader):
             lcs_offset += 354
             lcp_offset += 378
 
-        self.row_length = self._read_uint(
+        self.row_length = self._read_uint(  # pyrefly: ignore[implicitly-defined-attribute]
             offset + const.row_length_offset_multiplier * int_len,
             int_len,
         )
@@ -632,18 +632,18 @@ class SAS7BDATReader(SASReader):
                 f"row_length ({self.row_length}) exceeds the page size "
                 f"({self._page_length}); the file is corrupt"
             )
-        self.row_count = self._read_uint(
+        self.row_count = self._read_uint(  # pyrefly: ignore[implicitly-defined-attribute]
             offset + const.row_count_offset_multiplier * int_len,
             int_len,
         )
-        self.col_count_p1 = self._read_uint(
+        self.col_count_p1 = self._read_uint(  # pyrefly: ignore[implicitly-defined-attribute]
             offset + const.col_count_p1_multiplier * int_len, int_len
         )
-        self.col_count_p2 = self._read_uint(
+        self.col_count_p2 = self._read_uint(  # pyrefly: ignore[implicitly-defined-attribute]
             offset + const.col_count_p2_multiplier * int_len, int_len
         )
         mx = const.row_count_on_mix_page_offset_multiplier * int_len
-        self._mix_page_row_count = self._read_uint(offset + mx, int_len)
+        self._mix_page_row_count = self._read_uint(offset + mx, int_len)  # pyrefly: ignore[implicitly-defined-attribute]
         # A mix page hands out this many rows, so a count the page cannot hold
         #  walks off the rows into the padding and the metadata subheaders stored
         #  behind them. Written as a product so row_length 0 cannot divide by zero.
@@ -653,13 +653,13 @@ class SAS7BDATReader(SASReader):
                 f"a {self._page_length}-byte page at {self.row_length} bytes per "
                 f"row; the file is corrupt"
             )
-        self._lcs = self._read_uint(lcs_offset, 2)
-        self._lcp = self._read_uint(lcp_offset, 2)
+        self._lcs = self._read_uint(lcs_offset, 2)  # pyrefly: ignore[implicitly-defined-attribute]
+        self._lcp = self._read_uint(lcp_offset, 2)  # pyrefly: ignore[implicitly-defined-attribute]
 
     def _process_columnsize_subheader(self, offset: int, length: int) -> None:
         int_len = self._int_length
         offset += int_len
-        self.column_count = self._read_uint(offset, int_len)
+        self.column_count = self._read_uint(offset, int_len)  # pyrefly: ignore[implicitly-defined-attribute]
         if self.col_count_p1 + self.col_count_p2 != self.column_count:
             print(
                 f"Warning: column count mismatch ({self.col_count_p1} + "
@@ -698,7 +698,7 @@ class SAS7BDATReader(SASReader):
                 if self.U64:
                     offset1 += 4
                 buf = self._read_bytes(offset1, self._lcp)
-                self.creator_proc = buf[0 : self._lcp]
+                self.creator_proc = buf[0 : self._lcp]  # pyrefly: ignore[implicitly-defined-attribute]
             elif compression_literal == const.rle_compression:
                 offset1 = offset + 40
                 if self.U64:
@@ -713,7 +713,7 @@ class SAS7BDATReader(SASReader):
                 buf = self._read_bytes(offset1, self._lcs)
                 self.creator_proc = buf[0 : self._lcp]
             if hasattr(self, "creator_proc"):
-                self.creator_proc = self._convert_header_text(self.creator_proc)  # pyright: ignore[reportArgumentType]
+                self.creator_proc = self._convert_header_text(self.creator_proc)  # pyrefly: ignore[bad-argument-type]
 
     def _process_columnname_subheader(self, offset: int, length: int) -> None:
         int_len = self._int_length
@@ -967,10 +967,10 @@ class SAS7BDATReader(SASReader):
         nd = used_types.count(b"d")
         ns = used_types.count(b"s")
 
-        self._byte_chunk = np.zeros((nd, 8 * nrows), dtype=np.uint8)
+        self._byte_chunk = np.zeros((nd, 8 * nrows), dtype=np.uint8)  # pyrefly: ignore[implicitly-defined-attribute]
         self._setup_string_buffers(ns, nrows)
 
-        self._current_row_in_chunk_index = 0
+        self._current_row_in_chunk_index = 0  # pyrefly: ignore[implicitly-defined-attribute]
         try:
             p = Parser(self)
             p.read(nrows)
@@ -989,7 +989,7 @@ class SAS7BDATReader(SASReader):
                     "the file is corrupt"
                 )
             if self._str_mode != const.string_mode_object:
-                self._str_values = p.string_values()
+                self._str_values = p.string_values()  # pyrefly: ignore[implicitly-defined-attribute]
             # Release the growable parse buffers before building the DataFrame,
             # so that their spare capacity is not held alongside the copies above.
             del p
@@ -1058,18 +1058,18 @@ class SAS7BDATReader(SASReader):
 
     def _setup_string_buffers(self, ns: int, nrows: int) -> None:
         mode, table = self._string_mode(ns)
-        self._str_mode = mode
+        self._str_mode = mode  # pyrefly: ignore[implicitly-defined-attribute]
         # The parser reads every buffer below unconditionally, so hand it empty
         # arrays for whichever output this chunk does not use.
         empty_u1 = np.empty(0, dtype=np.uint8)
         self._string_chunk = np.empty(
             (ns if mode == const.string_mode_object else 0, nrows), dtype=object
         )
-        self._str_table = empty_u1
-        self._str_table_len = empty_u1
-        self._str_table_width = 1
-        self._str_ascii_identity = False
-        self._str_encoding = self.encoding
+        self._str_table = empty_u1  # pyrefly: ignore[implicitly-defined-attribute]
+        self._str_table_len = empty_u1  # pyrefly: ignore[implicitly-defined-attribute]
+        self._str_table_width = 1  # pyrefly: ignore[implicitly-defined-attribute]
+        self._str_ascii_identity = False  # pyrefly: ignore[implicitly-defined-attribute]
+        self._str_encoding = self.encoding  # pyrefly: ignore[implicitly-defined-attribute]
         if mode == const.string_mode_object:
             self._str_offsets = np.empty((0, 0), dtype=np.int64)
             self._str_valid = np.empty((0, 0), dtype=np.uint8)
@@ -1133,7 +1133,7 @@ class SAS7BDATReader(SASReader):
                 convert_type = self._column_convert_types[j]
                 if convert_type is not None:
                     rslt[name] = pd.Series(
-                        convert_datetimes(rslt[name]._values, convert_type),
+                        convert_datetimes(rslt[name]._values, convert_type),  # pyrefly: ignore[bad-argument-type]
                         index=ix,
                         copy=False,
                     )
@@ -1204,7 +1204,7 @@ class SAS7BDATReader(SASReader):
             # concatenated values buffer is well-formed.
             try:
                 pa_arr.validate(full=True)
-            except pa.lib.ArrowInvalid:
+            except pa.lib.ArrowInvalid:  # pyrefly: ignore[missing-attribute]
                 # Re-raise as the UnicodeDecodeError the per-cell decode gave.
                 for row in range(len(offsets) - 1):
                     bytes(values[offsets[row] : offsets[row + 1]]).decode("utf-8")
@@ -1221,6 +1221,6 @@ class SAS7BDATReader(SASReader):
             if not b.isascii():
                 # latin-1 and the file's own encoding disagree only here
                 self._non_ascii_header_text = True
-            return self._decode_string(b)
+            return self._decode_string(b)  # pyrefly: ignore[no-any-return-implicit]
         else:
             return b

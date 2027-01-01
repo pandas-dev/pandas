@@ -133,7 +133,7 @@ class Timestamp(datetime):
     @property
     def fold(self) -> int: ...
     @classmethod
-    def fromtimestamp(cls, ts: float, tz: _TimeZones = ...) -> Self: ...
+    def fromtimestamp(cls, ts: float, tz: _TimeZones = ...) -> Self: ...  # pyrefly: ignore[bad-override-param-name]
     @classmethod
     def utcfromtimestamp(cls, ts: float) -> Self: ...
     @classmethod
@@ -150,7 +150,7 @@ class Timestamp(datetime):
     def utcnow(cls) -> Self: ...
     # error: Signature of "combine" incompatible with supertype "datetime"
     @classmethod
-    def combine(  # type: ignore[override]
+    def combine(  # type: ignore[override]  # pyrefly: ignore[bad-override]
         cls, date: _date, time: _time
     ) -> datetime: ...
     @classmethod
@@ -166,7 +166,7 @@ class Timestamp(datetime):
     def timetz(self) -> _time: ...
     # LSP violation: nanosecond is not present in datetime.datetime.replace
     # and has positional args following it
-    def replace(  # type: ignore[override]
+    def replace(  # type: ignore[override]  # pyrefly: ignore[bad-override]
         self,
         year: int | None = ...,
         month: int | None = ...,
@@ -180,7 +180,7 @@ class Timestamp(datetime):
         fold: int | None = ...,
     ) -> Self: ...
     # LSP violation: datetime.datetime.astimezone has a default value for tz
-    def astimezone(self, tz: _TimeZones) -> Self: ...  # type: ignore[override]
+    def astimezone(self, tz: _TimeZones) -> Self: ...  # type: ignore[override]  # pyrefly: ignore[bad-override]
     def ctime(self) -> str: ...
     def isoformat(self, sep: str = ..., timespec: str = ...) -> str: ...
     @classmethod

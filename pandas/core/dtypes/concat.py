@@ -228,7 +228,7 @@ def _get_result_dtype(
     else:
         # error: Argument 1 to "np_find_common_type" has incompatible type
         # "*Set[Union[ExtensionDtype, Any]]"; expected "dtype[Any]"
-        target_dtype = np_find_common_type(*dtypes)  # type: ignore[arg-type]
+        target_dtype = np_find_common_type(*dtypes)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
 
     return any_ea, kinds, target_dtype
 
@@ -349,13 +349,13 @@ def union_categoricals(
         x: CategoricalIndex | Series | Categorical,
     ) -> Categorical:
         if isinstance(x, (ABCCategoricalIndex, ABCSeries)):
-            return x._values
+            return x._values  # pyrefly: ignore[bad-return]
         elif isinstance(x, Categorical):
             return x
         else:
             raise TypeError("all components to combine must be Categorical")
 
-    to_union = cast("list[Categorical]", [_maybe_unwrap(x) for x in to_union])
+    to_union = cast("list[Categorical]", [_maybe_unwrap(x) for x in to_union])  # pyrefly: ignore[redundant-cast]
     first = to_union[0]
 
     if not lib.dtypes_all_equal([obj.categories.dtype for obj in to_union]):

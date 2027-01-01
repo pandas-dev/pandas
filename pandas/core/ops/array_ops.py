@@ -130,7 +130,7 @@ def comp_method_OBJECT_ARRAY(op, x, y):
 
         if x.shape != y.shape:
             raise ValueError("Shapes must match", x.shape, y.shape)
-        result = libops.vec_compare(x.ravel(), y.ravel(), op)
+        result = libops.vec_compare(x.ravel(), y.ravel(), op)  # pyrefly: ignore[bad-argument-type]
     else:
         result = libops.scalar_compare(x.ravel(), y, op)
     return result.reshape(x.shape)
@@ -286,11 +286,11 @@ def arithmetic_op(left: ArrayLike, right: Any, op):
         # (https://github.com/pandas-dev/pandas/issues/41165)
         # error: Argument 2 to "_bool_arith_check" has incompatible type
         # "Union[ExtensionArray, ndarray[Any, Any]]"; expected "ndarray[Any, Any]"
-        _bool_arith_check(op, left, right)  # type: ignore[arg-type]
+        _bool_arith_check(op, left, right)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
 
         # error: Argument 1 to "_na_arithmetic_op" has incompatible type
         # "Union[ExtensionArray, ndarray[Any, Any]]"; expected "ndarray[Any, Any]"
-        res_values = _na_arithmetic_op(left, right, op)  # type: ignore[arg-type]
+        res_values = _na_arithmetic_op(left, right, op)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
 
     return res_values
 
@@ -410,7 +410,7 @@ def comparison_op(left: ArrayLike, right: Any, op) -> ArrayLike:
         res_values = comp_method_OBJECT_ARRAY(op, lvalues, rvalues)
 
     else:
-        res_values = _na_arithmetic_op(lvalues, rvalues, op, is_cmp=True)
+        res_values = _na_arithmetic_op(lvalues, rvalues, op, is_cmp=True)  # pyrefly: ignore[bad-argument-type]
 
     return res_values
 
@@ -517,7 +517,7 @@ def logical_op(left: ArrayLike, right: Any, op) -> ArrayLike:
             # i.e. scalar
             is_other_int_dtype = lib.is_integer(rvalues)
 
-        res_values = na_logical_op(lvalues, rvalues, op)
+        res_values = na_logical_op(lvalues, rvalues, op)  # pyrefly: ignore[bad-argument-type]
 
         # For int vs int `^`, `|`, `&` are bitwise operators and return
         #   integer dtypes.  Otherwise these are boolean ops

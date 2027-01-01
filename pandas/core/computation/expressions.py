@@ -51,7 +51,7 @@ def set_use_numexpr(v: bool = True) -> None:
     # set/unset to use numexpr
     global USE_NUMEXPR
     if NUMEXPR_INSTALLED:
-        USE_NUMEXPR = v
+        USE_NUMEXPR = v  # pyrefly: ignore[bad-assignment]
 
     # choose what we are going to do
     global _evaluate, _where
@@ -295,7 +295,7 @@ def evaluate(op, left_op, right_op, use_numexpr: bool = True):
     if op_str is not None:
         if use_numexpr:
             # error: "None" not callable
-            return _evaluate(op, op_str, left_op, right_op)  # type: ignore[misc]
+            return _evaluate(op, op_str, left_op, right_op)  # type: ignore[misc]  # pyrefly: ignore[not-callable]
     return _evaluate_standard(op, op_str, left_op, right_op)
 
 
@@ -326,8 +326,8 @@ def set_test_mode(v: bool = True) -> None:
     numexpr since the last ``get_test_result``.
     """
     global _TEST_MODE, _TEST_RESULT
-    _TEST_MODE = v
-    _TEST_RESULT = []
+    _TEST_MODE = v  # pyrefly: ignore[bad-assignment]
+    _TEST_RESULT = []  # pyrefly: ignore[bad-assignment]
 
 
 def _store_test_result(used_numexpr: bool) -> None:
@@ -341,5 +341,5 @@ def get_test_result() -> list[bool]:
     """
     global _TEST_RESULT
     res = _TEST_RESULT
-    _TEST_RESULT = []
+    _TEST_RESULT = []  # pyrefly: ignore[bad-assignment]
     return res

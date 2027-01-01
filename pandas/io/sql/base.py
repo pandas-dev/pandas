@@ -374,7 +374,7 @@ class SQLTable(PandasObject):
         """
         data = [dict(zip(keys, row, strict=True)) for row in data_iter]
         result = self.pd_sql.execute(self.table.insert(), data)
-        return result.rowcount
+        return result.rowcount  # pyrefly: ignore[no-any-return-implicit]
 
     def _execute_insert_multi(self, conn, keys: list[str], data_iter) -> int:
         """
@@ -391,11 +391,11 @@ class SQLTable(PandasObject):
         data = [dict(zip(keys, row, strict=True)) for row in data_iter]
         stmt = insert(self.table).values(data)
         result = self.pd_sql.execute(stmt)
-        return result.rowcount
+        return result.rowcount  # pyrefly: ignore[no-any-return-implicit]
 
     def insert_data(self) -> tuple[list[str], list[np.ndarray]]:
         if self.index is not None:
-            temp = self.frame.copy(deep=False)
+            temp = self.frame.copy(deep=False)  # pyrefly: ignore[missing-attribute]
             temp.index.names = self.index
             try:
                 temp = temp.reset_index()
@@ -404,13 +404,13 @@ class SQLTable(PandasObject):
         else:
             temp = self.frame
 
-        column_names = list(map(str, temp.columns))
+        column_names = list(map(str, temp.columns))  # pyrefly: ignore[missing-attribute]
         ncols = len(column_names)
         # this just pre-allocates the list: None's will be replaced with ndarrays
         # error: List item 0 has incompatible type "None"; expected "ndarray"
-        data_list: list[np.ndarray] = [None] * ncols  # type: ignore[list-item]
+        data_list: list[np.ndarray] = [None] * ncols  # type: ignore[list-item]  # pyrefly: ignore[bad-assignment]
 
-        for i, (_, ser) in enumerate(temp.items()):
+        for i, (_, ser) in enumerate(temp.items()):  # pyrefly: ignore[missing-attribute]
             if ser.dtype.kind == "M":
                 if isinstance(ser._values, ArrowExtensionArray):
                     import pyarrow as pa
@@ -461,7 +461,7 @@ class SQLTable(PandasObject):
 
         keys, data_list = self.insert_data()
 
-        nrows = len(self.frame)
+        nrows = len(self.frame)  # pyrefly: ignore[bad-argument-type]
 
         if nrows == 0:
             return 0
@@ -579,7 +579,7 @@ class SQLTable(PandasObject):
     def _index_name(self, index, index_label):
         # for writing: index=True to include index in sql table
         if index is True:
-            nlevels = self.frame.index.nlevels
+            nlevels = self.frame.index.nlevels  # pyrefly: ignore[missing-attribute]
             # if index_label is specified, set this as index name(s)
             if index_label is not None:
                 if not isinstance(index_label, list):
@@ -593,12 +593,12 @@ class SQLTable(PandasObject):
             # return the used column labels for the index columns
             if (
                 nlevels == 1
-                and "index" not in self.frame.columns
-                and self.frame.index.name is None
+                and "index" not in self.frame.columns  # pyrefly: ignore[missing-attribute]
+                and self.frame.index.name is None  # pyrefly: ignore[missing-attribute]
             ):
                 return ["index"]
             else:
-                return com.fill_missing_names(self.frame.index.names)
+                return com.fill_missing_names(self.frame.index.names)  # pyrefly: ignore[missing-attribute]
 
         # for reading: index=(list of) string to specify column to set as index
         elif isinstance(index, str):
@@ -612,12 +612,12 @@ class SQLTable(PandasObject):
         column_names_and_types = []
         if self.index is not None:
             for i, idx_label in enumerate(self.index):
-                idx_type = dtype_mapper(self.frame.index._get_level_values(i))
+                idx_type = dtype_mapper(self.frame.index._get_level_values(i))  # pyrefly: ignore[missing-attribute]
                 column_names_and_types.append((str(idx_label), idx_type, True))
 
         column_names_and_types += [
-            (str(self.frame.columns[i]), dtype_mapper(self.frame.iloc[:, i]), False)
-            for i in range(len(self.frame.columns))
+            (str(self.frame.columns[i]), dtype_mapper(self.frame.iloc[:, i]), False)  # pyrefly: ignore[missing-attribute]
+            for i in range(len(self.frame.columns))  # pyrefly: ignore[missing-attribute]
         ]
 
         return column_names_and_types
@@ -752,7 +752,7 @@ class SQLTable(PandasObject):
             # timezone information
             try:
                 # error: Item "Index" of "Union[Index, Series]" has no attribute "dt"
-                is_tz_aware = col.dt.tz is not None  # type: ignore[union-attr]
+                is_tz_aware = col.dt.tz is not None  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
             except AttributeError:
                 # The column is actually a DatetimeIndex
                 # GH 26761 or an Index with date-like data e.g. 9999-01-01

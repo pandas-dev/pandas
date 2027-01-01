@@ -80,7 +80,7 @@ def get_version(module: types.ModuleType) -> str:
     if module.__name__ == "psycopg2":
         # psycopg2 appends " (dt dec pq3 ext lo64)" to its version
         version = version.split()[0]
-    return version
+    return version  # pyrefly: ignore[no-any-return-explicit]
 
 
 @overload

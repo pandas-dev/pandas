@@ -222,7 +222,7 @@ class WrappedCythonOp:
             elif how in ["skew", "kurt"]:
                 # _get_cython_vals will convert to float64
                 pass
-            elif "object" not in f.__signatures__:
+            elif "object" not in f.__signatures__:  # pyrefly: ignore[missing-attribute]
                 # raise NotImplementedError here rather than TypeError later
                 raise NotImplementedError(
                     f"function is not implemented for this dtype: "
@@ -373,7 +373,7 @@ class WrappedCythonOp:
                 **kwargs,
             )
             if res.shape[0] == 1:
-                return res[0]
+                return res[0]  # pyrefly: ignore[no-any-return-explicit]
 
             # otherwise we have OHLC
             return res.T
@@ -565,7 +565,7 @@ class WrappedCythonOp:
             if result.dtype.kind in "iu" and not is_datetimelike:
                 # if the op keeps the int dtypes, we have to use 0
                 cutoff = max(0 if self.how in ["sum", "prod"] else 1, min_count)
-                empty_groups = counts < cutoff
+                empty_groups = counts < cutoff  # pyrefly: ignore[unbound-name]
                 if empty_groups.any():
                     if result_mask is not None:
                         assert result_mask[empty_groups].all()
@@ -692,7 +692,7 @@ class BaseGrouper:
         splitter = self._get_splitter(data)
         # TODO: Would be more efficient to skip unobserved for transforms
         keys = self.result_index
-        yield from zip(keys, splitter, strict=True)
+        yield from zip(keys, splitter, strict=True)  # pyrefly: ignore[invalid-yield]
 
     @final
     def _get_splitter(self, data: NDFrame) -> DataSplitter[Any]:
@@ -708,7 +708,7 @@ class BaseGrouper:
             klass = FrameSplitter
 
         return klass(
-            data,
+            data,  # pyrefly: ignore[bad-argument-type]
             self.ngroups,
             sorted_ids=self._sorted_ids,
             sort_idx=self.result_ilocs,
@@ -730,7 +730,7 @@ class BaseGrouper:
             )
             result = {
                 # mypy is not aware that group has to be an integer
-                values[group]: axis_ilocs  # type: ignore[call-overload]
+                values[group]: axis_ilocs  # type: ignore[call-overload]  # pyrefly: ignore[bad-index]
                 for group, axis_ilocs in categories._reverse_indexer().items()
                 if len(axis_ilocs)
             }
@@ -738,17 +738,18 @@ class BaseGrouper:
             has_mi = isinstance(self.result_index, MultiIndex)
             if not has_mi and self.result_index.hasnans:
                 result = {
-                    np.nan if isna(key) else key: value for key, value in result.items()
+                    np.nan if isna(key) else key: value  # pyrefly: ignore[invalid-argument]
+                    for key, value in result.items()
                 }
             elif has_mi:
                 # MultiIndex has no efficient way to tell if there are NAs
                 result = {
                     # error: "Hashable" has no attribute "__iter__" (not iterable)
-                    tuple(np.nan if isna(comp) else comp for comp in key): value  # type: ignore[attr-defined]
+                    tuple(np.nan if isna(comp) else comp for comp in key): value  # type: ignore[attr-defined]  # pyrefly: ignore[not-iterable]
                     for key, value in result.items()
                 }
 
-        return result
+        return result  # pyrefly: ignore[bad-return]
 
     @final
     @cache_readonly
@@ -771,7 +772,7 @@ class BaseGrouper:
 
         if self.has_dropped_na:
             # Shift by the number of prior null gaps
-            result += np.take(null_gaps, result)
+            result += np.take(null_gaps, result)  # pyrefly: ignore[unbound-name]
 
         return result
 
@@ -783,7 +784,7 @@ class BaseGrouper:
     def levels(self) -> list[Index]:
         if len(self.groupings) > 1:
             # mypy doesn't know result_index must be a MultiIndex
-            return list(self.result_index.levels)  # type: ignore[attr-defined]
+            return list(self.result_index.levels)  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
         else:
             return [self.result_index]
 
@@ -818,7 +819,7 @@ class BaseGrouper:
         categories = Categorical.from_codes(ids, categories=range(len(result_index)))
         result = {
             # mypy is not aware that group has to be an integer
-            values[group]: self.axis.take(axis_ilocs)  # type: ignore[call-overload]
+            values[group]: self.axis.take(axis_ilocs)  # type: ignore[call-overload]  # pyrefly: ignore[bad-index]
             for group, axis_ilocs in categories._reverse_indexer().items()
         }
         return result
@@ -895,7 +896,7 @@ class BaseGrouper:
         # When passed a categorical grouping, keep all categories
         for k, (ping, level) in enumerate(zip(self.groupings, levels, strict=True)):
             if ping._passed_categorical:
-                levels[k] = level.set_categories(ping._orig_cats)  # type: ignore[attr-defined]
+                levels[k] = level.set_categories(ping._orig_cats)  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
 
         if len(self.groupings) == 1:
             result_index = levels[0]
@@ -1169,7 +1170,7 @@ class BaseGrouper:
         elif work_dtype.kind == "b":
             result = np.full(out_shape, how == "min", dtype=work_dtype)
         else:
-            iinfo = np.iinfo(work_dtype)
+            iinfo = np.iinfo(work_dtype)  # pyrefly: ignore[no-matching-overload]
             fill = iinfo.max if how == "min" else iinfo.min
             result = np.full(out_shape, fill, dtype=work_dtype)
 
@@ -1332,7 +1333,7 @@ class BinGrouper(BaseGrouper):
     bins: npt.NDArray[np.int64]
     binlabels: Index
 
-    def __init__(
+    def __init__(  # pyrefly: ignore[missing-super-call]
         self,
         bins,
         binlabels,
@@ -1393,7 +1394,7 @@ class BinGrouper(BaseGrouper):
             yield self.binlabels[-1], slicer(start, None)
 
     @cache_readonly
-    def indices(self):
+    def indices(self):  # pyrefly: ignore[bad-override]
         indices = collections.defaultdict(list)
 
         i: np.int64 | int = 0
@@ -1462,7 +1463,7 @@ def _labels_pinned_key(res, key: Hashable, name: Hashable) -> bool:
     ):
         return False
     try:
-        return not (key is name or bool(key == name))
+        return not (key is name or bool(key == name))  # pyrefly: ignore[unnecessary-type-conversion]
     except (TypeError, ValueError):
         # e.g. pd.NA, whose == is ambiguous
         return True
@@ -1522,7 +1523,7 @@ class DataSplitter(Generic[NDFrameT]):
     def _sorted_data(self) -> NDFrameT:
         return self.data.take(self._sort_idx, axis=0)
 
-    _sorted_cls: type[NDFrame]
+    _sorted_cls: type[NDFrame]  # pyrefly: ignore[uninitialized-instance-variable]
 
     def _chop(self, sdata, slice_obj: slice, needs_finalize: bool) -> NDFrame:
         raise AbstractMethodError(self)

@@ -40,7 +40,7 @@ class PandasDataFrameXchg(DataFrameXchg):
             if rechunked is not None:
                 self._df.isetitem(i, rechunked)
 
-    def __dataframe__(
+    def __dataframe__(  # pyrefly: ignore[bad-override]
         self, nan_as_null: bool = False, allow_copy: bool = True
     ) -> PandasDataFrameXchg:
         # `nan_as_null` can be removed here once it's removed from
@@ -69,11 +69,11 @@ class PandasDataFrameXchg(DataFrameXchg):
         return PandasColumn(self._df.iloc[:, i], allow_copy=self._allow_copy)
 
     def get_column_by_name(self, name: str) -> PandasColumn:
-        return PandasColumn(self._df[name], allow_copy=self._allow_copy)
+        return PandasColumn(self._df[name], allow_copy=self._allow_copy)  # pyrefly: ignore[bad-argument-type]
 
     def get_columns(self) -> list[PandasColumn]:
         return [
-            PandasColumn(self._df[name], allow_copy=self._allow_copy)
+            PandasColumn(self._df[name], allow_copy=self._allow_copy)  # pyrefly: ignore[bad-argument-type]
             for name in self._df.columns
         ]
 
@@ -87,7 +87,7 @@ class PandasDataFrameXchg(DataFrameXchg):
             self._df.iloc[:, indices], allow_copy=self._allow_copy
         )
 
-    def select_columns_by_name(self, names: list[str]) -> PandasDataFrameXchg:  # type: ignore[override]
+    def select_columns_by_name(self, names: list[str]) -> PandasDataFrameXchg:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         if not isinstance(names, abc.Sequence):
             raise ValueError("`names` is not a sequence")
         if not isinstance(names, list):

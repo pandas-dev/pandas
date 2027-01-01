@@ -120,7 +120,7 @@ class PandasDelegate:
             # functions only, since inspect.signature raises on cython getsets
             wrapped = getattr(delegate_attr, "fget", delegate_attr)
             if inspect.isfunction(wrapped):
-                _getter.__wrapped__ = wrapped  # type: ignore[attr-defined]
+                _getter.__wrapped__ = wrapped  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
 
             return property(
                 fget=_getter,

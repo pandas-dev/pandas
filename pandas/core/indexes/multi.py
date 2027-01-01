@@ -315,7 +315,7 @@ class MultiIndex(Index):
     # --------------------------------------------------------------------
     # Constructors
 
-    def __new__(
+    def __new__(  # pyrefly: ignore[missing-super-call]
         cls,
         levels=None,
         codes=None,
@@ -632,7 +632,7 @@ class MultiIndex(Index):
             arrays = list(lib.to_object_array_tuples(tuples).T)
         else:
             arrs = zip_longest(*tuples, fillvalue=np.nan)
-            arrays = cast("list[Sequence[Hashable]]", arrs)
+            arrays = cast("list[Sequence[Hashable]]", arrs)  # pyrefly: ignore[invalid-cast]
 
         return cls.from_arrays(arrays, sortorder=sortorder, names=names)
 
@@ -1379,10 +1379,10 @@ class MultiIndex(Index):
     # Return type "Callable[..., MultiIndex]" of "_constructor" incompatible with return
     # type "Type[MultiIndex]" in supertype "Index"
     @property
-    def _constructor(self) -> Callable[..., MultiIndex]:  # type: ignore[override]
+    def _constructor(self) -> Callable[..., MultiIndex]:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         return type(self).from_tuples
 
-    def _shallow_copy(self, values: np.ndarray, name=lib.no_default) -> MultiIndex:  # type: ignore[override]
+    def _shallow_copy(self, values: np.ndarray, name=lib.no_default) -> MultiIndex:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         """
         Create a new Index with the same class as the caller, don't copy the
         data, use the same object attributes with passed in attributes taking
@@ -1439,7 +1439,7 @@ class MultiIndex(Index):
         return new_names
 
     # error: Signature of "copy" incompatible with supertype "Index"
-    def copy(  # type: ignore[override]
+    def copy(  # type: ignore[override]  # pyrefly: ignore[bad-override]
         self,
         names=None,
         deep: bool = False,
@@ -1666,7 +1666,7 @@ class MultiIndex(Index):
     # --------------------------------------------------------------------
     # Rendering Methods
 
-    def _formatter_func(self, tup) -> tuple[str, ...]:  # type: ignore[override]
+    def _formatter_func(self, tup) -> tuple[str, ...]:  # type: ignore[override]  # pyrefly: ignore[bad-override-param-name]
         """
         Formats each item in tup according to its level's formatter function.
         """
@@ -1780,7 +1780,7 @@ class MultiIndex(Index):
     def _get_names(self) -> FrozenList:
         return FrozenList(self._names)
 
-    def _set_names(self, names, *, level=None) -> None:
+    def _set_names(self, names, *, level=None) -> None:  # pyrefly: ignore[bad-override-param-name]
         """
         Set new names on index. Each name has to be a hashable type.
 
@@ -1836,7 +1836,7 @@ class MultiIndex(Index):
         # will be stale.
         self._reset_cache("levels")
 
-    names = property(
+    names = property(  # pyrefly: ignore[bad-override-param-name]
         fset=_set_names,
         fget=_get_names,
         doc="""
@@ -1898,7 +1898,7 @@ class MultiIndex(Index):
                     f"Too many levels: Index has only {self.nlevels} levels, "
                     f"not {level + 1}"
                 ) from err
-        return level
+        return level  # pyrefly: ignore[bad-return]
 
     @cache_readonly
     def is_monotonic_increasing(self) -> bool:
@@ -1983,7 +1983,7 @@ class MultiIndex(Index):
         False
         """
         # monotonic decreasing if and only if reverse is monotonic increasing
-        return self[::-1].is_monotonic_increasing
+        return self[::-1].is_monotonic_increasing  # pyrefly: ignore[missing-attribute]
 
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def duplicated(self, keep: DropKeep = "first") -> npt.NDArray[np.bool_]:
@@ -2099,7 +2099,7 @@ class MultiIndex(Index):
         new_codes = [level_codes[~indexer] for level_codes in self.codes]
         return self.set_codes(codes=new_codes)
 
-    def _get_level_values(self, level: int, unique: bool = False) -> Index:  # type: ignore[override]
+    def _get_level_values(self, level: int, unique: bool = False) -> Index:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         """
         Return vector of label values for requested level,
         equal to the length of the index
@@ -2123,7 +2123,7 @@ class MultiIndex(Index):
             level_codes = algos.unique(level_codes)
         result = lev.take(level_codes, allow_fill=True)
         result._name = name
-        return result
+        return result  # pyrefly: ignore[no-any-return-explicit]
 
     def get_level_values(self, level) -> Index:
         """
@@ -2194,7 +2194,7 @@ class MultiIndex(Index):
         values = self._get_level_values(level)
         return values
 
-    def unique(self, level=None):
+    def unique(self, level=None):  # pyrefly: ignore[bad-override]
         """
         Return unique values in the index.
 
@@ -2347,7 +2347,7 @@ class MultiIndex(Index):
             copy=False,
         )
         # GH#18484 tuple names are labels, not a passed axis
-        result.columns = ensure_index(idx_names, tupleize_list=False)
+        result.columns = ensure_index(idx_names, tupleize_list=False)  # pyrefly: ignore[bad-argument-type]
 
         if index:
             result.index = self
@@ -2355,7 +2355,7 @@ class MultiIndex(Index):
 
     # error: Return type "Index" of "to_flat_index" incompatible with return type
     # "MultiIndex" in supertype "Index"
-    def to_flat_index(self) -> Index:  # type: ignore[override]
+    def to_flat_index(self) -> Index:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         """
         Convert a MultiIndex to an Index of Tuples containing the level values.
 
@@ -2652,7 +2652,7 @@ class MultiIndex(Index):
 
     # --------------------------------------------------------------------
 
-    def __getitem__(self, key):
+    def __getitem__(self, key):  # pyrefly: ignore[bad-override]
         key = lib.item_from_zerodim(key)
         if is_scalar(key):
             key = com.cast_scalar_indexer(key)
@@ -2954,7 +2954,7 @@ class MultiIndex(Index):
         keys = [lev.codes for lev in target._get_codes_for_sorting()]
         return lexsort_indexer(keys, na_position=na_position, codes_given=True)
 
-    def repeat(self, repeats: int, axis=None) -> MultiIndex:  # type: ignore[override]
+    def repeat(self, repeats: int, axis=None) -> MultiIndex:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         """
         Repeat elements of a MultiIndex.
 
@@ -3009,7 +3009,7 @@ class MultiIndex(Index):
         nv.validate_repeat((), {"axis": axis})
         # error: Incompatible types in assignment (expression has type "ndarray",
         # variable has type "int")
-        repeats = ensure_platform_int(repeats)  # type: ignore[assignment]
+        repeats = ensure_platform_int(repeats)  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
         return MultiIndex(
             levels=self.levels,
             codes=[
@@ -3022,7 +3022,7 @@ class MultiIndex(Index):
         )
 
     # error: Signature of "drop" incompatible with supertype "Index"
-    def drop(  # type: ignore[override]
+    def drop(  # type: ignore[override]  # pyrefly: ignore[bad-override]
         self,
         codes,
         level: Index | np.ndarray | Iterable[Hashable] | None = None,
@@ -3155,7 +3155,7 @@ class MultiIndex(Index):
             raise KeyError(f"labels {not_found} not found in level")
         mask = ~algos.isin(self.codes[i], values)
 
-        return self[mask]
+        return self[mask]  # pyrefly: ignore[bad-return]
 
     def swaplevel(self, i=-2, j=-1) -> MultiIndex:
         """
@@ -3330,7 +3330,7 @@ class MultiIndex(Index):
             for level_codes in self.codes
         ]
 
-    def sortlevel(
+    def sortlevel(  # pyrefly: ignore[bad-override]
         self,
         level: IndexLabel = 0,
         ascending: bool | list[bool] = True,
@@ -3415,7 +3415,7 @@ class MultiIndex(Index):
         # no attribute "__iter__" (not iterable)
         level = [
             self._get_level_number(lev)
-            for lev in level  # type: ignore[union-attr]
+            for lev in level  # type: ignore[union-attr]  # pyrefly: ignore[not-iterable]
         ]
         sortorder = None
 
@@ -3424,11 +3424,11 @@ class MultiIndex(Index):
 
         # raise for incomparable object levels rather than sort by position (GH#21136)
         for lev_num in level:
-            lev_values = mi.levels[lev_num]
+            lev_values = mi.levels[lev_num]  # pyrefly: ignore[bad-index]
             if lev_values.dtype == object and not lev_values.is_monotonic_increasing:
                 lev_values.argsort()
 
-        codes = [mi.codes[lev] for lev in level]
+        codes = [mi.codes[lev] for lev in level]  # pyrefly: ignore[bad-index]
         # we have a directed ordering via ascending
         if isinstance(ascending, list):
             if not len(level) == len(ascending):
@@ -3507,7 +3507,7 @@ class MultiIndex(Index):
             indexer = self._get_indexer_level_0(keyarr)
 
             self._raise_if_missing(key, indexer, axis_name)
-            return self[indexer], indexer
+            return self[indexer], indexer  # pyrefly: ignore[bad-return]
 
         if len(keyarr) and 0 < len(keyarr[0]) < self.nlevels:
             nlev = len(keyarr[0])
@@ -3535,7 +3535,7 @@ class MultiIndex(Index):
                 raise KeyError(f"None of [{keys}] are in the [{axis_name}]")
             not_found = list(keys[missing].unique())
             raise KeyError(f"{not_found} not in index")
-        return self[indexer], indexer
+        return self[indexer], indexer  # pyrefly: ignore[bad-return]
 
     def _raise_if_missing(self, key, indexer, axis_name: str) -> None:
         keyarr = key
@@ -3622,7 +3622,7 @@ class MultiIndex(Index):
             label = (label,)
         result = self._partial_tup_index(label, side=side)
         result = maybe_unbox_numpy_scalar(result)
-        return result
+        return result  # pyrefly: ignore[no-any-return-explicit]
 
     def slice_locs(self, start=None, end=None, step=None) -> tuple[int, int]:
         """
@@ -3767,11 +3767,11 @@ class MultiIndex(Index):
         --------
         Index.get_loc : The get_loc method for (single-level) index.
         """
-        if is_scalar(key) and isna(key):
+        if is_scalar(key) and isna(key):  # pyrefly: ignore[invalid-argument]
             # TODO: need is_valid_na_for_dtype(key, level_index.dtype)
             return -1
         else:
-            return level_index.get_loc(key)  # type: ignore[return-value]
+            return level_index.get_loc(key)  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
 
     def get_loc(self, key):
         """
@@ -3964,7 +3964,7 @@ class MultiIndex(Index):
         else:
             level = [self._get_level_number(lev) for lev in level]
 
-        loc, mi = self._get_loc_level(key, level=level)
+        loc, mi = self._get_loc_level(key, level=level)  # pyrefly: ignore[bad-argument-type]
         if not drop_level:
             if lib.is_integer(loc):
                 # Slice index must be an integer or None
@@ -4398,7 +4398,7 @@ class MultiIndex(Index):
                 new_indexer = np.zeros(n, dtype=np.bool_)
                 new_indexer[indexer] = True
                 return new_indexer
-            return indexer
+            return indexer  # pyrefly: ignore[no-any-return-implicit]
 
         def _resolve_each(
             labels, level: int, indexer, err
@@ -4531,7 +4531,7 @@ class MultiIndex(Index):
                         # _get_level_indexer.
                         level_codes = self.codes[i]
                         # get_indexer would redo the ensure_index above
-                        k_codes = level_index.get_indexer(target)
+                        k_codes = level_index.get_indexer(target)  # pyrefly: ignore[unbound-name]
                         # NaN labels are stored as code -1 and are absent
                         # from levels, so get_indexer returns -1 for them.
                         # Separate true missing labels from NaN labels.
@@ -4646,7 +4646,7 @@ class MultiIndex(Index):
             if com.is_null_slice(k) or com.is_bool_indexer(k) or is_scalar(k):
                 pass
             elif is_list_like(k):
-                if len(k) <= 1:  # type: ignore[arg-type]
+                if len(k) <= 1:  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
                     pass
                 elif self._is_lexsorted():
                     # If the index is lexsorted and the list_like label
@@ -4775,7 +4775,7 @@ class MultiIndex(Index):
         --------
         equal_levels
         """
-        if self.is_(other):  # type: ignore[arg-type]
+        if self.is_(other):  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             return True
 
         if not isinstance(other, Index):
@@ -4831,11 +4831,12 @@ class MultiIndex(Index):
 
     def _union(self, other, sort) -> MultiIndex:
         other, result_names = self._convert_can_do_setop(other)
-        if other.has_duplicates:
+        if other.has_duplicates:  # pyrefly: ignore[missing-attribute]
             # This is only necessary if other has dupes,
             # otherwise difference is faster
             result = super(MultiIndex, self.rename(result_names))._union(
-                other.rename(result_names), sort
+                other.rename(result_names),  # pyrefly: ignore[missing-attribute]
+                sort,
             )
 
             if isinstance(result, MultiIndex):
@@ -4845,7 +4846,7 @@ class MultiIndex(Index):
             )
 
         else:
-            right_missing = other.difference(self, sort=False)
+            right_missing = other.difference(self, sort=False)  # pyrefly: ignore[missing-attribute]
             if len(right_missing):
                 result = self.append(right_missing)
             else:
@@ -4863,7 +4864,7 @@ class MultiIndex(Index):
                         RuntimeWarning,
                         stacklevel=find_stack_level(),
                     )
-            return result
+            return result  # pyrefly: ignore[bad-return]
 
     def _is_comparable_dtype(self, dtype: DtypeObj) -> bool:
         return is_object_dtype(dtype)
@@ -4897,9 +4898,9 @@ class MultiIndex(Index):
 
     def _wrap_intersection_result(self, other, result) -> MultiIndex:
         _, result_names = self._convert_can_do_setop(other)
-        return result.set_names(result_names)
+        return result.set_names(result_names)  # pyrefly: ignore[no-any-return-implicit]
 
-    def _wrap_difference_result(self, other, result: MultiIndex) -> MultiIndex:  # type: ignore[override]
+    def _wrap_difference_result(self, other, result: MultiIndex) -> MultiIndex:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         _, result_names = self._convert_can_do_setop(other)
 
         if len(result) == 0:
@@ -4907,7 +4908,7 @@ class MultiIndex(Index):
         else:
             return result.set_names(result_names)
 
-    def _convert_can_do_setop(self, other):
+    def _convert_can_do_setop(self, other):  # pyrefly: ignore[bad-override]
         if not isinstance(other, Index):
             if len(other) == 0:
                 return self[:0], self.names
@@ -4993,7 +4994,7 @@ class MultiIndex(Index):
             return self._view()
         return self
 
-    def _validate_fill_value(self, item):
+    def _validate_fill_value(self, item):  # pyrefly: ignore[bad-override-param-name]
         if isinstance(item, MultiIndex):
             # GH#43212
             if item.nlevels != self.nlevels:
@@ -5007,7 +5008,7 @@ class MultiIndex(Index):
             raise ValueError("Item must have length equal to number of levels.")
         return item
 
-    def putmask(self, mask, value: MultiIndex) -> MultiIndex:  # type: ignore[override]
+    def putmask(self, mask, value: MultiIndex) -> MultiIndex:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         """
         Return a new MultiIndex of the values set with the mask.
 
@@ -5026,7 +5027,7 @@ class MultiIndex(Index):
             return self.copy()
 
         if len(mask) == len(value):
-            subset = value[mask].remove_unused_levels()
+            subset = value[mask].remove_unused_levels()  # pyrefly: ignore[missing-attribute]
         else:
             subset = value.remove_unused_levels()
 
@@ -5193,7 +5194,7 @@ class MultiIndex(Index):
                         "level, pass the level= argument."
                     )
                 values = MultiIndex.from_tuples(values)
-            return values.unique().get_indexer_for(self) != -1
+            return values.unique().get_indexer_for(self) != -1  # pyrefly: ignore[no-any-return-explicit]
         else:
             num = self._get_level_number(level)
             levs = self.get_level_values(num)

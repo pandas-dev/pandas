@@ -305,12 +305,12 @@ def _get_dummies_1d(
         if isinstance(input_dtype, ArrowDtype):
             import pyarrow as pa
 
-            dtype = ArrowDtype(pa.bool_())  # type: ignore[assignment]
+            dtype = ArrowDtype(pa.bool_())  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
         elif (
             isinstance(input_dtype, StringDtype)
             and input_dtype.na_value is libmissing.NA
         ):
-            dtype = pandas_dtype("boolean")  # type: ignore[assignment]
+            dtype = pandas_dtype("boolean")  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
         else:
             dtype = np.dtype(bool)
     elif dtype is None:

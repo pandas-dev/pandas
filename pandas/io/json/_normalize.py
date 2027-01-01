@@ -318,7 +318,7 @@ def _meta_level(meta_path: list[str], record_path: list[str]) -> int:
     for meta_field, record_field in zip(meta_path, record_path, strict=False):
         level += 1
         # meta must be str (see _validate_meta), so match other keys by their str form
-        if meta_field != str(record_field):
+        if meta_field != str(record_field):  # pyrefly: ignore[unnecessary-type-conversion]
             break
     return level
 

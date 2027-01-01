@@ -112,7 +112,7 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
     """
 
     _can_hold_strings = False
-    _data: DatetimeArray | TimedeltaArray | PeriodArray
+    _data: DatetimeArray | TimedeltaArray | PeriodArray  # pyrefly: ignore[bad-override-mutable-attribute, uninitialized-instance-variable]
     _warn_quarter: bool = True
 
     def mean(
@@ -205,7 +205,7 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
         """
         # PeriodIndex reads from the array (derived from dtype);
         # DatetimeTimedeltaMixin overrides to read from self._freq.
-        return self._data.freq  # type: ignore[union-attr]
+        return self._data.freq  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
 
     @property
     def asi8(self) -> npt.NDArray[np.int64]:
@@ -288,7 +288,7 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
         """
         freq = self.freq
         if freq is None:
-            return freq  # type: ignore[return-value]
+            return freq  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
         if isinstance(self._data, PeriodArray):
             return PeriodDtype(freq)._freqstr
         return freq.freqstr
@@ -298,9 +298,9 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
         if isinstance(self.dtype, PeriodDtype):
             return self.dtype._resolution_obj
         elif self.dtype.kind == "M":
-            return get_resolution(self.asi8, self.tz, reso=self._data._creso)  # type: ignore[attr-defined,union-attr]
+            return get_resolution(self.asi8, self.tz, reso=self._data._creso)  # type: ignore[attr-defined,union-attr]  # pyrefly: ignore[missing-attribute]
         else:
-            return get_resolution(self.asi8, tz=None, reso=self._data._creso)  # type: ignore[union-attr]
+            return get_resolution(self.asi8, tz=None, reso=self._data._creso)  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
 
     @cache_readonly
     def resolution(self) -> str:
@@ -530,7 +530,7 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
         reso = Resolution.from_attrname(reso_str)
         return parsed, reso
 
-    def _get_string_slice(self, key: str) -> slice | npt.NDArray[np.intp]:  # type: ignore[override]
+    def _get_string_slice(self, key: str) -> slice | npt.NDArray[np.intp]:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         # overridden by TimedeltaIndex
         parsed, reso = self._parse_with_reso(key)
         try:
@@ -562,7 +562,7 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
         unbox = self._data._unbox
 
         if self.is_monotonic_increasing:
-            if len(self) and (
+            if len(self) and (  # pyrefly: ignore[redundant-condition]
                 (t1 < self[0] and t2 < self[0]) or (t1 > self[-1] and t2 > self[-1])
             ):
                 # we are out of range
@@ -577,7 +577,7 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
             )
 
         elif self.is_monotonic_decreasing:
-            if len(self) and (
+            if len(self) and (  # pyrefly: ignore[redundant-condition]
                 (t1 > self[0] and t2 > self[0]) or (t1 < self[-1] and t2 < self[-1])
             ):
                 # we are out of range
@@ -627,7 +627,7 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
                 # PI -> string cannot be parsed as datetime-like
                 self._raise_invalid_indexer("slice", label, err)
 
-            lower, upper = self._parsed_string_to_bounds(reso, parsed)
+            lower, upper = self._parsed_string_to_bounds(reso, parsed)  # pyrefly: ignore[unbound-name]
             return lower if side == "left" else upper
         elif not isinstance(label, self._data._recognized_scalars):
             self._raise_invalid_indexer("slice", label)
@@ -668,7 +668,7 @@ class DatetimeIndexOpsMixin(NDArrayBackedExtensionIndex, ABC):
 
     # --------------------------------------------------------------------
 
-    def _maybe_cast_listlike_indexer(self, keyarr):
+    def _maybe_cast_listlike_indexer(self, keyarr):  # pyrefly: ignore[bad-override-param-name]
         """
         Analogue to maybe_cast_indexer for get_indexer instead of get_loc.
         """
@@ -690,7 +690,7 @@ class DatetimeTimedeltaMixin(DatetimeIndexOpsMixin, ABC):
     but not PeriodIndex
     """
 
-    _data: DatetimeArray | TimedeltaArray
+    _data: DatetimeArray | TimedeltaArray  # pyrefly: ignore[bad-override-mutable-attribute, uninitialized-instance-variable]
     _comparables = ["name", "freq"]
     _attributes = ["name", "freq"]
     _freq: BaseOffset | None = None
@@ -1138,7 +1138,7 @@ class DatetimeTimedeltaMixin(DatetimeIndexOpsMixin, ABC):
             if isinstance(freq, str):
                 freq = to_offset(freq)
             offset = periods * freq
-            return self + offset
+            return self + offset  # pyrefly: ignore[no-any-return-implicit]
 
         if periods == 0 or len(self) == 0:
             # GH#14811 empty case
@@ -1249,7 +1249,7 @@ class DatetimeTimedeltaMixin(DatetimeIndexOpsMixin, ABC):
             # incompatible type "Union[dtype[Any], ExtensionDtype]"; expected
             # "Union[dtype[datetime64], DatetimeTZDtype]"
             res_values,
-            dtype=self.dtype,  # type: ignore[arg-type]
+            dtype=self.dtype,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
         )
         result = cast("Self", self._wrap_setop_result(other, arr))
         result._freq = new_freq
@@ -1278,7 +1278,7 @@ class DatetimeTimedeltaMixin(DatetimeIndexOpsMixin, ABC):
         if self._can_range_setop(other):
             return self._range_intersect(other, sort=sort)
 
-        if not self._can_fast_intersect(other):
+        if not self._can_fast_intersect(other):  # pyrefly: ignore[bad-argument-type]
             result = Index._intersection(self, other, sort=sort)
             # We need to invalidate the freq because Index._intersection
             #  uses _shallow_copy on a view of self._data, which will preserve
@@ -1287,7 +1287,7 @@ class DatetimeTimedeltaMixin(DatetimeIndexOpsMixin, ABC):
             #  and type(result) is type(self._data)
             result = self._wrap_setop_result(other, result)
             # error: "Index" has no attribute "_with_freq"; maybe "_with_infer"?
-            return result._with_freq(None)._with_freq("infer")  # type: ignore[attr-defined]
+            return result._with_freq(None)._with_freq("infer")  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
 
         else:
             return self._fast_intersect(other, sort)
@@ -1438,7 +1438,7 @@ class DatetimeTimedeltaMixin(DatetimeIndexOpsMixin, ABC):
         else:
             # super()._union can return an ArrayLike; wrap into an Index first
             result = self._wrap_setop_result(other, super()._union(other, sort))
-            return result._with_freq("infer")  # type: ignore[attr-defined]
+            return result._with_freq("infer")  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
 
     # --------------------------------------------------------------------
     # Join Methods
@@ -1577,7 +1577,7 @@ class DatetimeTimedeltaMixin(DatetimeIndexOpsMixin, ABC):
                     # error: Incompatible types in assignment (expression has
                     # type "Union[slice, ndarray]", variable has type
                     # "Union[int, slice, Sequence[int]]")
-                    loc = lib.maybe_indices_to_slice(  # type: ignore[assignment]
+                    loc = lib.maybe_indices_to_slice(  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
                         np.asarray(loc, dtype=np.intp), len(self)
                     )
                 if isinstance(loc, slice) and loc.step in (1, None):
@@ -1600,14 +1600,14 @@ class DatetimeTimedeltaMixin(DatetimeIndexOpsMixin, ABC):
                     pass
                 elif loc in (0, -len(self)) and item + self.freq == self[0]:
                     freq = self.freq
-                elif (loc == len(self)) and item - self.freq == self[-1]:
+                elif (loc == len(self)) and item - self.freq == self[-1]:  # pyrefly: ignore[unsupported-operation]
                     freq = self.freq
             # Adding a single item to an empty index may preserve freq
             elif isinstance(self.freq, Tick):
                 # all TimedeltaIndex cases go through here; is_on_offset
                 #  would raise TypeError
                 freq = self.freq
-            elif self.freq.is_on_offset(item):
+            elif self.freq.is_on_offset(item):  # pyrefly: ignore[bad-argument-type]
                 freq = self.freq
         return freq
 
@@ -1745,5 +1745,5 @@ class DatetimeTimedeltaMixin(DatetimeIndexOpsMixin, ABC):
         maybe_slice = lib.maybe_indices_to_slice(indices, len(self))
         if isinstance(maybe_slice, slice):
             freq = self._get_getitem_freq(maybe_slice)
-            result._freq = freq
-        return result
+            result._freq = freq  # pyrefly: ignore[missing-attribute]
+        return result  # pyrefly: ignore[bad-return]

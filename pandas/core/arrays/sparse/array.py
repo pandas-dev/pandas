@@ -285,8 +285,8 @@ def _sparse_array_op(
         ltype = SparseDtype(subtype, left.fill_value)
         rtype = SparseDtype(subtype, right.fill_value)
 
-        left = left.astype(ltype, copy=False)
-        right = right.astype(rtype, copy=False)
+        left = left.astype(ltype, copy=False)  # pyrefly: ignore[bad-assignment]
+        right = right.astype(rtype, copy=False)  # pyrefly: ignore[bad-assignment]
         dtype = ltype.subtype
     else:
         dtype = ltype
@@ -350,7 +350,7 @@ def _sparse_array_op(
         # result is a 2-tuple
         # error: Incompatible return value type (got "Tuple[SparseArray,
         # SparseArray]", expected "SparseArray")
-        return (  # type: ignore[return-value]
+        return (  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
             _wrap_result(name, result[0], index, fill[0], dtype=result_dtype),
             _wrap_result(name, result[1], index, fill[1], dtype=result_dtype),
         )
@@ -392,7 +392,7 @@ def _dense_array_op(
     if name in ("divmod", "rdivmod"):
         # error: Incompatible return value type (got "Tuple[SparseArray,
         # SparseArray]", expected "SparseArray")
-        return (  # type: ignore[return-value]
+        return (  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
             _wrap_dense_result(name, result[0], fill[0], left.kind),
             _wrap_dense_result(name, result[1], fill[1], left.kind),
         )
@@ -461,7 +461,7 @@ def _wrap_result(
     data, sparse_index = _prune_fill_value(data, sparse_index, fill_value)
 
     if dtype is not None:
-        data = np.asarray(data, dtype=dtype)  # type: ignore[arg-type]
+        data = np.asarray(data, dtype=dtype)  # type: ignore[arg-type]  # pyrefly: ignore[no-matching-overload]
     else:
         data = np.asarray(data)
     sparse_dtype = SparseDtype(data.dtype, fill_value)
@@ -479,7 +479,7 @@ def _differs_from_fill(values: np.ndarray, fill_value) -> np.ndarray:
         # -0.0 == 0.0 but the two densify differently, so a stored signed zero
         #  is a real point
         mask |= np.signbit(values) != np.signbit(fill_value)
-    return mask
+    return mask  # pyrefly: ignore[no-any-return-implicit]
 
 
 def _prune_fill_value(
@@ -719,7 +719,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
             # "Union[ExtensionDtype, dtype[Any], None]"; expected "Union[dtype[Any],
             # None, type, _SupportsDType, str, Union[Tuple[Any, int], Tuple[Any,
             # Union[int, Sequence[int]]], List[Any], _DTypeDict, Tuple[Any, Any]]]"
-            data = np.array([], dtype=dtype)  # type: ignore[arg-type]
+            data = np.array([], dtype=dtype)  # type: ignore[arg-type]  # pyrefly: ignore[no-matching-overload]
 
         try:
             data = sanitize_array(data, index=None)
@@ -752,7 +752,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
             sparse_index = data._sparse_index
             # error: Argument "dtype" to "asarray" has incompatible type
             # "Union[ExtensionDtype, dtype[Any], None]"; expected "None"
-            sparse_values = np.asarray(
+            sparse_values = np.asarray(  # pyrefly: ignore[no-matching-overload]
                 data.sp_values,
                 dtype=dtype,  # type: ignore[arg-type]
             )
@@ -779,12 +779,12 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
                 data,
                 kind=kind,
                 fill_value=fill_value,
-                dtype=dtype,  # type: ignore[arg-type]
+                dtype=dtype,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             )
         else:
             # error: Argument "dtype" to "asarray" has incompatible type
             # "Union[ExtensionDtype, dtype[Any], None]"; expected "None"
-            sparse_values = np.asarray(data, dtype=dtype)  # type: ignore[arg-type]
+            sparse_values = np.asarray(data, dtype=dtype)  # type: ignore[arg-type]  # pyrefly: ignore[no-matching-overload]
             if len(sparse_values) != sparse_index.npoints:
                 raise AssertionError(
                     f"Non array-like type {type(sparse_values)} must "
@@ -904,7 +904,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
 
         This avoids materializing a dense array of length 7.
         """
-        sparse_values = np.asarray(
+        sparse_values = np.asarray(  # pyrefly: ignore[no-matching-overload]
             sanitize_array(data, index=None),  # type: ignore[arg-type]
             dtype=dtype,  # type: ignore[arg-type]
         )
@@ -1014,7 +1014,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
         return cls(scalars, dtype=dtype)
 
     @classmethod
-    def _from_factorized(cls, values, original) -> Self:
+    def _from_factorized(cls, values, original) -> Self:  # pyrefly: ignore[bad-override]
         return cls(values, dtype=original.dtype)
 
     def _cast_pointwise_result(self, values):
@@ -1225,7 +1225,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
 
     # error: Return type "SparseArray" of "isna" incompatible with return type
     # "ndarray[Any, Any] | ExtensionArrayNaResult" in supertype "ExtensionArray"
-    def isna(self) -> Self:  # type: ignore[override]
+    def isna(self) -> Self:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         # If null fill value, we want SparseDtype[bool, true]
         # to preserve the same memory usage.
         if self._null_fill_value:
@@ -1312,7 +1312,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
         if not len(self) or periods == 0:
             return self.copy()
 
-        if isna(fill_value):
+        if isna(fill_value):  # pyrefly: ignore[invalid-argument]
             fill_value = self.dtype.na_value
 
         subtype, fill_value = _promote_for_fill(self.dtype.subtype, fill_value)
@@ -1333,7 +1333,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
         else:
             a = arr[abs(periods) :]
             b = empty
-        return arr._concat_same_type([a, b])
+        return arr._concat_same_type([a, b])  # pyrefly: ignore[missing-attribute]
 
     def _first_fill_value_loc(self):
         """
@@ -1454,7 +1454,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
                 mask = ops.comp_method_OBJECT_ARRAY(operator.eq, keys, self.fill_value)
             else:
                 mask = keys == self.fill_value
-            if mask.any():
+            if mask.any():  # pyrefly: ignore[missing-attribute]
                 counts[mask] += fcounts
             else:
                 keys = np.insert(keys, 0, self.fill_value)
@@ -1470,14 +1470,14 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
     # Indexing
     # --------
     @overload
-    def __getitem__(self, key: ScalarIndexer) -> Any: ...
+    def __getitem__(self, key: ScalarIndexer) -> Any: ...  # pyrefly: ignore[bad-override]
 
     @overload
     def __getitem__(self, key: SequenceIndexer) -> Self: ...
 
     def __getitem__(self, key: PositionalIndexer) -> Self | Any:
         if isinstance(key, tuple):
-            key = unpack_tuple_and_ellipses(key)
+            key = unpack_tuple_and_ellipses(key)  # pyrefly: ignore[bad-assignment]
             if key is ...:
                 raise ValueError("Cannot slice with Ellipsis")
 
@@ -1691,7 +1691,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
         new_sp_index = make_sparse_index(len(indices), value_indices, kind=self.kind)
         return type(self)._simple_new(new_sp_values, new_sp_index, dtype=self.dtype)
 
-    def searchsorted(
+    def searchsorted(  # pyrefly: ignore[bad-override-param-name]
         self,
         v: ArrayLike | object,
         side: Literal["left", "right"] = "left",
@@ -1773,7 +1773,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
                 )
         return super().insert(loc, item)
 
-    def astype(self, dtype: AstypeArg | None = None, copy: bool = True):
+    def astype(self, dtype: AstypeArg | None = None, copy: bool = True):  # pyrefly: ignore[bad-override]
         """
         Change the dtype of a SparseArray.
 
@@ -1877,8 +1877,8 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
 
     def _fill_value_matches(self, fill_value, subtype) -> bool:
         """Whether fill_value is the value the gaps already hold under subtype."""
-        if isna(self.fill_value) or isna(fill_value):
-            return bool(isna(self.fill_value) and isna(fill_value))
+        if isna(self.fill_value) or isna(fill_value):  # pyrefly: ignore[invalid-argument]
+            return bool(isna(self.fill_value) and isna(fill_value))  # pyrefly: ignore[invalid-argument]
         if is_object_dtype(self.dtype.subtype) or is_object_dtype(subtype):
             # _make_sparse tells 0, 0.0 and False apart for object data, so this
             # has to as well, see make_mask_object_ndarray
@@ -1928,7 +1928,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
 
         fill_val = self.fill_value
 
-        if na_action is None or notna(fill_val):
+        if na_action is None or notna(fill_val):  # pyrefly: ignore[invalid-argument]
             fill_val = mapper.get(fill_val, fill_val) if is_map else mapper(fill_val)
 
         def func(sp_val):
@@ -1937,7 +1937,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
             #  each other, and GH#68586 comparing a stored one gives a non-bool.
             #  is_scalar first: isna on a list-valued mapper result is not a bool
             if new_sp_val is fill_val or (
-                not (is_scalar(new_sp_val) and isna(new_sp_val))
+                not (is_scalar(new_sp_val) and isna(new_sp_val))  # pyrefly: ignore[invalid-argument]
                 and new_sp_val == fill_val
             ):
                 msg = "fill value in the sparse values not supported"
@@ -2031,7 +2031,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
 
         npdtype = self.sp_values.dtype
         fill_value = self.fill_value
-        if isna(fill_value):
+        if isna(fill_value):  # pyrefly: ignore[invalid-argument]
             # SparseDtype._check_fill_value guarantees that a non-NA
             #  fill_value fits in the subtype, so only an NA needs promoting.
             npdtype, fill_value = maybe_promote(npdtype, fill_value)
@@ -2119,7 +2119,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
                 subtype = np.result_type(dtype.subtype, result)
                 if subtype != dtype.subtype:
                     fill_value = self.fill_value
-                    if notna(fill_value):
+                    if notna(fill_value):  # pyrefly: ignore[invalid-argument]
                         # keep the fill value so that reducing a frame of
                         # sparse columns does not mix fill values
                         fill_value = subtype.type(fill_value).item()
@@ -2131,7 +2131,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
                 # which turns a datetime64 column into a timedelta64 one. Go by
                 # the reduction, not the result: a boxed result no longer says which.
                 if dtype.subtype.kind == "M" and name in _complex_to_real_reductions:
-                    unit = np.datetime_data(dtype.subtype)[0]
+                    unit = np.datetime_data(dtype.subtype)[0]  # pyrefly: ignore[bad-argument-type]
                     dtype = SparseDtype(np.dtype(f"m8[{unit}]"))
                 if result is NaT:
                     # a boxed NaT is inferred as datetime64, so a timedelta64
@@ -2193,9 +2193,9 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
             #  all() (see nanops.nanall); only a falsy object None needs the mask
             if values.dtype.kind == "O":
                 values = self._valid_sp_values
-            if isna(fill_value):
+            if isna(fill_value):  # pyrefly: ignore[invalid-argument]
                 fill_value = True
-        elif isna(fill_value):
+        elif isna(fill_value):  # pyrefly: ignore[invalid-argument]
             # gaps count as what _densify puts there: the promoted NA. NaN and NaT
             #  are truthy; a pd.NA survives the promotion and raises like dense
             fill_value = maybe_promote(self.sp_values.dtype, fill_value)[1]
@@ -2243,9 +2243,9 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
             #  so every subtype that can hold NA needs the mask
             if values.dtype.kind not in "biu":
                 values = self._valid_sp_values
-            if isna(fill_value):
+            if isna(fill_value):  # pyrefly: ignore[invalid-argument]
                 fill_value = False
-        elif isna(fill_value):
+        elif isna(fill_value):  # pyrefly: ignore[invalid-argument]
             # see the fill-value note in all()
             fill_value = maybe_promote(self.sp_values.dtype, fill_value)[1]
 
@@ -2291,7 +2291,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
             # the fill_value * nsparse adjustment below assumes a commutative +,
             #  which str and bytes do not have; an NA fill is skipped, not added,
             #  so it needs none.  See test_sum_object_fill_value.
-            return self._dense_reduce("sum", skipna=skipna, min_count=min_count)
+            return self._dense_reduce("sum", skipna=skipna, min_count=min_count)  # pyrefly: ignore[no-any-return-implicit]
 
         valid_vals = self._valid_sp_values
         sp_sum = valid_vals.sum()
@@ -2307,7 +2307,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
             nsparse = self.sp_index.ngaps
             if check_below_min_count(valid_vals.shape, None, min_count - nsparse):
                 return self._na_scalar
-            result = sp_sum + self.fill_value * nsparse
+            result = sp_sum + self.fill_value * nsparse  # pyrefly: ignore[unsupported-operation]
         return maybe_box_datetimelike(result, self.dtype.subtype)
 
     def _accumulate(self, name: str, *, skipna: bool = True, **kwargs) -> SparseArray:
@@ -2381,7 +2381,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
         nv.validate_prod((), kwargs)
         skipna = validate_bool_kwarg(skipna, "skipna")
         min_count = validate_min_count(min_count)
-        return self._dense_reduce("prod", skipna=skipna, min_count=min_count)
+        return self._dense_reduce("prod", skipna=skipna, min_count=min_count)  # pyrefly: ignore[no-any-return-implicit]
 
     def cumsum(self, axis: AxisInt = 0, *args, **kwargs) -> SparseArray:
         """
@@ -2462,7 +2462,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
         if self._null_fill_value:
             mean = sp_sum / nobs
         else:
-            mean = (sp_sum + self.fill_value * nsparse) / nobs
+            mean = (sp_sum + self.fill_value * nsparse) / nobs  # pyrefly: ignore[unsupported-operation]
 
         if not skipna and self._hasna:
             return self._na_scalar
@@ -2766,7 +2766,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
             # If a non-null fill value is currently present, it might be the min/max
             if has_nonnull_fill_vals:
                 func = max if kind == "max" else min
-                result = func(sp_min_max, self.fill_value)
+                result = func(sp_min_max, self.fill_value)  # pyrefly: ignore[bad-specialization]
             else:
                 # A present NA with skipna=False is handled above, so the min/max
                 # of the valid sparse values is the result.
@@ -2777,7 +2777,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
             result = self.fill_value
         else:
             return self._na_scalar
-        return maybe_box_datetimelike(result, self.dtype.subtype)
+        return maybe_box_datetimelike(result, self.dtype.subtype)  # pyrefly: ignore[bad-argument-type]
 
     def _argmin_argmax(self, kind: Literal["argmin", "argmax"]) -> int:
         if self.dtype.subtype.kind == "c":
@@ -2805,16 +2805,16 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
         _candidate = non_nan_idx[func(non_nans)]
         candidate = index[_candidate]
 
-        if isna(self.fill_value):
-            return candidate
+        if isna(self.fill_value):  # pyrefly: ignore[invalid-argument]
+            return candidate  # pyrefly: ignore[no-any-return-explicit]
         if kind == "argmin" and self[candidate] < self.fill_value:
-            return candidate
+            return candidate  # pyrefly: ignore[no-any-return-explicit]
         if kind == "argmax" and self[candidate] > self.fill_value:
-            return candidate
+            return candidate  # pyrefly: ignore[no-any-return-explicit]
         _loc = self._first_fill_value_loc()
         if _loc == -1:
             # fill_value doesn't exist
-            return candidate
+            return candidate  # pyrefly: ignore[no-any-return-explicit]
         else:
             return _loc
 
@@ -3139,7 +3139,7 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
         dtype = SparseDtype(self.dtype.subtype, fill_value)
         # NOTE: if fill_value doesn't change
         # we just have to apply op to sp_values
-        if isna(self.fill_value) or fill_value == self.fill_value:
+        if isna(self.fill_value) or fill_value == self.fill_value:  # pyrefly: ignore[invalid-argument]
             values = op(self.sp_values)
             return type(self)._simple_new(values, self.sp_index, self.dtype)
         # In the other case we have to recalc indexes
@@ -3216,7 +3216,7 @@ def _make_sparse(
     length = len(arr)
     if length != len(mask):
         # the arr is a SparseArray
-        indices = mask.sp_index.indices
+        indices = mask.sp_index.indices  # pyrefly: ignore[missing-attribute]
     else:
         indices = mask.nonzero()[0].astype(np.int32)
 

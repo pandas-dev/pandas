@@ -57,7 +57,7 @@ if TYPE_CHECKING:
 
 
 @overload
-def read_sql_table(  # pyright: ignore[reportOverlappingOverload]
+def read_sql_table(
     table_name: str,
     con,
     schema=...,
@@ -193,7 +193,7 @@ def read_sql_table(
 
 
 @overload
-def read_sql_query(  # pyright: ignore[reportOverlappingOverload]
+def read_sql_query(
     sql,
     con,
     index_col: str | list[str] | None = ...,
@@ -337,7 +337,7 @@ def read_sql_query(
 
 
 @overload
-def read_sql(  # pyright: ignore[reportOverlappingOverload]
+def read_sql(  # pyrefly: ignore[inconsistent-overload-default]
     sql,
     con,
     index_col: str | list[str] | None = ...,

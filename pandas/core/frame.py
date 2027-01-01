@@ -440,7 +440,7 @@ class DataFrame(NDFrame, OpsMixin):
     _HANDLED_TYPES = (Series, Index, ExtensionArray, np.ndarray)
     _accessors: set[str] = {"sparse"}
     _hidden_attrs: frozenset[str] = NDFrame._hidden_attrs | frozenset([])
-    _mgr: BlockManager
+    _mgr: BlockManager  # pyrefly: ignore[bad-override-mutable-attribute, uninitialized-instance-variable]
 
     # similar to __array_priority__, positions DataFrame before Series, Index,
     #  and ExtensionArray.  Should NOT be overridden by subclasses.
@@ -499,7 +499,7 @@ class DataFrame(NDFrame, OpsMixin):
             return collections.defaultdict(lambda: default, validated)
         return validated
 
-    def __init__(
+    def __init__(  # pyrefly: ignore[missing-super-call]
         self,
         data=None,
         index: Axes | None = None,
@@ -652,7 +652,7 @@ class DataFrame(NDFrame, OpsMixin):
                         # type "Optional[Collection[Any]]"; expected "Optional[Index]"
                         data,
                         columns,
-                        index,  # type: ignore[arg-type]
+                        index,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
                         dtype,
                     )
                     mgr = arrays_to_mgr(
@@ -697,13 +697,13 @@ class DataFrame(NDFrame, OpsMixin):
                 # TODO(EA2D): special case not needed with 2D EAs
 
                 values = [
-                    construct_1d_arraylike_from_scalar(data, len(index), dtype)
+                    construct_1d_arraylike_from_scalar(data, len(index), dtype)  # pyrefly: ignore[bad-argument-type]
                     for _ in range(len(columns))
                 ]
                 mgr = arrays_to_mgr(values, columns, index, dtype=None)
             else:
                 arr2d = construct_2d_arraylike_from_scalar(
-                    data,
+                    data,  # pyrefly: ignore[bad-argument-type]
                     len(index),
                     len(columns),
                     dtype,
@@ -956,7 +956,7 @@ class DataFrame(NDFrame, OpsMixin):
         Check length against max_rows.
         """
         max_rows = config["display"]["max_rows"]
-        return len(self) <= max_rows
+        return len(self) <= max_rows  # pyrefly: ignore[no-any-return-explicit]
 
     def _repr_fits_horizontal_(self) -> bool:
         """
@@ -1304,7 +1304,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         return Styler(self)
 
-    def items(self) -> Iterable[tuple[Hashable, Series]]:
+    def items(self) -> Iterable[tuple[Hashable, Series]]:  # pyrefly: ignore[bad-override]
         r"""
         Iterate over (column name, Series) pairs.
 
@@ -1511,8 +1511,10 @@ class DataFrame(NDFrame, OpsMixin):
         if name is not None:
             # https://github.com/python/mypy/issues/9046
             # error: namedtuple() expects a string literal as the first argument
-            itertuple = collections.namedtuple(  # type: ignore[misc]
-                name, fields, rename=True
+            itertuple = collections.namedtuple(  # type: ignore[misc]  # pyrefly: ignore[bad-class-definition, untyped-namedtuple]
+                name,  # pyrefly: ignore[name-mismatch]
+                fields,
+                rename=True,
             )
             return map(itertuple._make, rows)
 
@@ -1666,7 +1668,7 @@ class DataFrame(NDFrame, OpsMixin):
         Matrix multiplication using binary `@` operator.
         """
         try:
-            return self.T.dot(np.transpose(other)).T
+            return self.T.dot(np.transpose(other)).T  # pyrefly: ignore[no-any-return-implicit]
         except ValueError as err:
             if "shape mismatch" not in str(err):
                 raise
@@ -1842,7 +1844,7 @@ class DataFrame(NDFrame, OpsMixin):
                 Pandas4Warning,
                 stacklevel=find_stack_level(),
             )
-        orient = orient.lower()  # type: ignore[assignment]
+        orient = orient.lower()  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
         if orient == "index":
             if len(data) > 0:
                 # TODO speed up Series case
@@ -1856,7 +1858,7 @@ class DataFrame(NDFrame, OpsMixin):
                     index = ensure_index(list(data.keys()), tupleize_list=False)
                     # error: Incompatible types in assignment (expression has type
                     # "List[Any]", variable has type "Dict[Any, Any]")
-                    data = list(data.values())  # type: ignore[assignment]
+                    data = list(data.values())  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
                     check_list_like = not is_list_like(data[0])
         elif orient in ("columns", "tight"):
             if columns is not None:
@@ -2326,7 +2328,7 @@ class DataFrame(NDFrame, OpsMixin):
                         # error: Argument 1 to "maybe_convert_objects" has
                         # incompatible type "Union[ExtensionArray, ndarray]";
                         # expected "ndarray"
-                        arrays[i] = lib.maybe_convert_objects(
+                        arrays[i] = lib.maybe_convert_objects(  # pyrefly: ignore[no-matching-overload]
                             arr,  # type: ignore[arg-type]
                             try_float=True,
                         )
@@ -2364,10 +2366,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         if exclude:
             arr_exclude = (x for x in exclude if x in arr_columns)
-            to_remove = {
-                arr_columns.get_loc(col)
-                for col in arr_exclude  # pyright: ignore[reportUnhashable]
-            }
+            to_remove = {arr_columns.get_loc(col) for col in arr_exclude}
             arrays = [v for i, v in enumerate(arrays) if i not in to_remove]
 
             columns = columns.drop(exclude)
@@ -2512,12 +2511,12 @@ class DataFrame(NDFrame, OpsMixin):
             # position in DataFrame's array of indices or
             # columns, whichever is applicable.
             if is_dict_like(dtype_mapping):
-                if name in dtype_mapping:
-                    dtype_mapping = dtype_mapping[  # pyright: ignore[reportOptionalSubscript]
+                if name in dtype_mapping:  # pyrefly: ignore[not-iterable]
+                    dtype_mapping = dtype_mapping[  # pyrefly: ignore[unsupported-operation]
                         name
                     ]
-                elif index_int in dtype_mapping:
-                    dtype_mapping = dtype_mapping[  # pyright: ignore[reportOptionalSubscript]
+                elif index_int in dtype_mapping:  # pyrefly: ignore[not-iterable]
+                    dtype_mapping = dtype_mapping[  # pyrefly: ignore[unsupported-operation]
                         index_int
                     ]
                 else:
@@ -2942,14 +2941,14 @@ class DataFrame(NDFrame, OpsMixin):
         tabulate = import_optional_dependency("tabulate")
         result = tabulate.tabulate(self, **kwargs)
         if destination is None:
-            return result
+            return result  # pyrefly: ignore[no-any-return-explicit]
 
         with get_handle(destination, mode, storage_options=storage_options) as handles:
             handles.handle.write(result)
         return None
 
     @overload
-    def to_parquet(
+    def to_parquet(  # pyrefly: ignore[inconsistent-overload-default]
         self,
         destination: None = ...,
         /,
@@ -4454,7 +4453,7 @@ class DataFrame(NDFrame, OpsMixin):
         for i in range(len(self.columns)):
             yield self._get_column_array(i)
 
-    def __getitem__(self, key):
+    def __getitem__(self, key):  # pyrefly: ignore[bad-override-param-name]
         check_dict_or_set_indexers(key)
         key = lib.item_from_zerodim(key)
         key = com.apply_if_callable(key, self)
@@ -4511,7 +4510,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         # take() does not accept boolean indexers
         if getattr(indexer, "dtype", None) == bool:
-            indexer = np.where(indexer)[0]  # type: ignore[arg-type, assignment]
+            indexer = np.where(indexer)[0]  # type: ignore[arg-type, assignment]  # pyrefly: ignore[no-matching-overload]
 
         if isinstance(indexer, slice):
             return self._slice(indexer, axis=1)
@@ -4576,7 +4575,7 @@ class DataFrame(NDFrame, OpsMixin):
                 if not isinstance(k, (slice, list, np.ndarray))
             ]
             if levels_to_drop:
-                new_columns = new_columns.droplevel(levels_to_drop)
+                new_columns = new_columns.droplevel(levels_to_drop)  # pyrefly: ignore[missing-attribute]
             result = self.iloc[:, loc]
             result.columns = new_columns
             return result
@@ -4584,7 +4583,7 @@ class DataFrame(NDFrame, OpsMixin):
         loc = self.columns.get_loc(key)
         if isinstance(loc, (slice, np.ndarray)):
             new_columns = self.columns[loc]
-            result_columns = maybe_droplevels(new_columns, key)
+            result_columns = maybe_droplevels(new_columns, key)  # pyrefly: ignore[bad-argument-type]
             result = self.iloc[:, loc]
             result.columns = result_columns
 
@@ -4633,7 +4632,7 @@ class DataFrame(NDFrame, OpsMixin):
         """
         if takeable:
             values = self._get_column_array(col)
-            return maybe_unbox_numpy_scalar(values[index], object_with_dtype=values)
+            return maybe_unbox_numpy_scalar(values[index], object_with_dtype=values)  # pyrefly: ignore[no-any-return-explicit]
 
         series = self._get_item(col)
 
@@ -4643,7 +4642,7 @@ class DataFrame(NDFrame, OpsMixin):
             # IntervalIndex: IntervalTree has no get_loc
             row = self.index.get_loc(index)
             values = series._values
-            return maybe_unbox_numpy_scalar(values[row], object_with_dtype=values)
+            return maybe_unbox_numpy_scalar(values[row], object_with_dtype=values)  # pyrefly: ignore[no-any-return-explicit]
 
         # For MultiIndex going through engine effectively restricts us to
         #  same-length tuples; see test_get_set_value_no_partial_indexing
@@ -4653,7 +4652,7 @@ class DataFrame(NDFrame, OpsMixin):
             # e.g. partial string slicing on DatetimeIndex level;
             #  see GH#43395
             loc = self.index.get_loc(index)
-        return series._ixs(loc)
+        return series._ixs(loc)  # pyrefly: ignore[no-any-return-explicit]
 
     def isetitem(self, loc, value) -> None:
         """
@@ -5022,7 +5021,7 @@ class DataFrame(NDFrame, OpsMixin):
             elif is_scalar(loc):
                 locs = [loc]
             else:
-                locs = loc.nonzero()[0]  # type: ignore[union-attr]
+                locs = loc.nonzero()[0]  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
 
             return self.isetitem(locs, value)
 
@@ -5074,7 +5073,7 @@ class DataFrame(NDFrame, OpsMixin):
             #  contract, only NDArrayBacked honours it; see GH#69153
             # error: Item "ExtensionArray" of "ExtensionArray | ndarray[Any, Any]"
             # has no attribute "reshape"  [union-attr]
-            value = value.reshape(1, -1)  # type: ignore[union-attr]
+            value = value.reshape(1, -1)  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
             value = value.repeat(len(positions), axis=0).T
             refs = None
 
@@ -5135,7 +5134,7 @@ class DataFrame(NDFrame, OpsMixin):
             else:
                 icol = self.columns.get_loc(col)
                 iindex = self.index.get_loc(index)  # type: ignore[assignment]
-            self._mgr.column_setitem(icol, iindex, value, inplace_only=True)
+            self._mgr.column_setitem(icol, iindex, value, inplace_only=True)  # pyrefly: ignore[bad-argument-type]
 
         except (KeyError, TypeError, ValueError, LossySetitemError):
             # get_loc might raise a KeyError for missing labels (falling back
@@ -5181,13 +5180,13 @@ class DataFrame(NDFrame, OpsMixin):
 
     def _get_item(self, item: Hashable) -> Series:
         loc = self.columns.get_loc(item)
-        return self._ixs(loc, axis=1)  # type: ignore[arg-type]
+        return self._ixs(loc, axis=1)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
 
     # ----------------------------------------------------------------------
     # Unsorted
 
     @overload
-    def query(
+    def query(  # pyrefly: ignore[inconsistent-overload-default]
         self,
         expr: str,
         *,
@@ -5476,10 +5475,10 @@ class DataFrame(NDFrame, OpsMixin):
             self._update_inplace(result)
             return None
         else:
-            return result
+            return result  # pyrefly: ignore[bad-return]
 
     @overload
-    def eval(self, expr: str, *, inplace: Literal[False] = ..., **kwargs) -> Any: ...
+    def eval(self, expr: str, *, inplace: Literal[False] = ..., **kwargs) -> Any: ...  # pyrefly: ignore[inconsistent-overload-default]
 
     @overload
     def eval(self, expr: str, *, inplace: Literal[True], **kwargs) -> None: ...
@@ -5779,7 +5778,7 @@ class DataFrame(NDFrame, OpsMixin):
         if not is_list_like(exclude):
             exclude = (exclude,) if exclude is not None else ()
         # GH#68448: see test_select_dtypes_listlike_spec_container
-        include, exclude = tuple(include), tuple(exclude)
+        include, exclude = tuple(include), tuple(exclude)  # pyrefly: ignore[bad-argument-type]
 
         selection = (frozenset(include), frozenset(exclude))
 
@@ -6707,7 +6706,7 @@ class DataFrame(NDFrame, OpsMixin):
     # ----------------------------------------------------------------------
     # Reindexing and alignment
 
-    def _reindex_multi(self, axes: dict[str, Index], fill_value) -> DataFrame:
+    def _reindex_multi(self, axes: dict[str, Index], fill_value) -> DataFrame:  # pyrefly: ignore[bad-override]
         """
         We are guaranteed non-Nones in the axes.
         """
@@ -7072,7 +7071,7 @@ class DataFrame(NDFrame, OpsMixin):
     ) -> None: ...
 
     @overload
-    def drop(
+    def drop(  # pyrefly: ignore[inconsistent-overload-default]
         self,
         labels: IndexLabel | ListLike = ...,
         *,
@@ -7290,7 +7289,7 @@ class DataFrame(NDFrame, OpsMixin):
     ) -> None: ...
 
     @overload
-    def rename(
+    def rename(  # pyrefly: ignore[inconsistent-overload-default]
         self,
         mapper: Renamer | None = ...,
         *,
@@ -7469,7 +7468,7 @@ class DataFrame(NDFrame, OpsMixin):
         )
 
     @overload
-    def rename_axis(
+    def rename_axis(  # pyrefly: ignore[inconsistent-overload-default]
         self,
         mapper: IndexLabel | lib.NoDefault = ...,
         *,
@@ -7892,7 +7891,7 @@ class DataFrame(NDFrame, OpsMixin):
                     )
                 shifted_dataframes.append(
                     super()
-                    .shift(periods=period, freq=freq, axis=axis, fill_value=fill_value)
+                    .shift(periods=period, freq=freq, axis=axis, fill_value=fill_value)  # pyrefly: ignore[bad-argument-type]
                     .add_suffix(f"{suffix}_{period}" if suffix else f"_{period}")
                 )
             return concat(shifted_dataframes, axis=1, sort=False)
@@ -7925,7 +7924,7 @@ class DataFrame(NDFrame, OpsMixin):
                         )
 
                 result.columns = self.columns.copy()
-                return result
+                return result  # pyrefly: ignore[no-any-return-explicit]
             elif len(self._mgr.blocks) > 1 or (
                 # If we only have one block and we know that we can't
                 #  keep the same dtype (i.e. the _can_hold_element check)
@@ -7962,7 +7961,7 @@ class DataFrame(NDFrame, OpsMixin):
         )
 
     @overload
-    def set_index(
+    def set_index(  # pyrefly: ignore[inconsistent-overload-default]
         self,
         keys,
         *,
@@ -8211,21 +8210,21 @@ class DataFrame(NDFrame, OpsMixin):
 
                 # error: Argument 1 to "append" of "list" has incompatible type
                 #  "Union[Index, Series]"; expected "Index"
-                arrays.append(col)  # type: ignore[arg-type]
+                arrays.append(col)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
                 names.append(col.name)
             elif isinstance(col, (list, np.ndarray)):
                 # error: Argument 1 to "append" of "list" has incompatible type
                 # "Union[List[Any], ndarray]"; expected "Index"
-                arrays.append(col)  # type: ignore[arg-type]
+                arrays.append(col)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
                 names.append(None)
             elif isinstance(col, abc.Iterator):
                 # error: Argument 1 to "append" of "list" has incompatible type
                 # "List[Any]"; expected "Index"
-                arrays.append(list(col))  # type: ignore[arg-type]
+                arrays.append(list(col))  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
                 names.append(None)
             # from here, col can only be a column label
             else:
-                arrays.append(frame[col])
+                arrays.append(frame[col])  # pyrefly: ignore[bad-argument-type]
                 names.append(col)
                 if drop:
                     to_remove.add(col)
@@ -8258,7 +8257,7 @@ class DataFrame(NDFrame, OpsMixin):
         return None
 
     @overload
-    def reset_index(
+    def reset_index(  # pyrefly: ignore[inconsistent-overload-default]
         self,
         level: IndexLabel = ...,
         *,
@@ -8501,7 +8500,7 @@ class DataFrame(NDFrame, OpsMixin):
             to_insert: Iterable[tuple[Any, Any | None]]
 
             default = "index" if "index" not in self else "level_0"
-            names = self.index._get_default_index_names(names, default)  # type: ignore[arg-type]
+            names = self.index._get_default_index_names(names, default)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
 
             if isinstance(self.index, MultiIndex):
                 to_insert = zip(
@@ -8537,7 +8536,7 @@ class DataFrame(NDFrame, OpsMixin):
                 # to ndarray and maybe infer different dtype
                 level_values = lev._values
                 if level_values.dtype == np.object_:
-                    level_values = lib.maybe_convert_objects(level_values)
+                    level_values = lib.maybe_convert_objects(level_values)  # pyrefly: ignore[no-matching-overload]
 
                 if lab is not None:
                     # if we have the codes, extract the values with a mask
@@ -8852,7 +8851,7 @@ class DataFrame(NDFrame, OpsMixin):
         return ~self.isna()
 
     @overload
-    def dropna(
+    def dropna(  # pyrefly: ignore[inconsistent-overload-default]
         self,
         *,
         axis: Axis = ...,
@@ -9022,7 +9021,7 @@ class DataFrame(NDFrame, OpsMixin):
                     com.maybe_iterable_to_list(subset), self._get_axis_name(agg_axis)
                 )
             else:
-                indices = ax.get_indexer_for(subset)  # type: ignore[arg-type]
+                indices = ax.get_indexer_for(subset)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
                 check = indices == -1
                 if check.any():
                     raise KeyError(np.array(subset)[check].tolist())
@@ -9071,7 +9070,7 @@ class DataFrame(NDFrame, OpsMixin):
     ) -> None: ...
 
     @overload
-    def drop_duplicates(
+    def drop_duplicates(  # pyrefly: ignore[inconsistent-overload-default]
         self,
         subset: Hashable | Iterable[Hashable] | None = ...,
         *,
@@ -9214,7 +9213,7 @@ class DataFrame(NDFrame, OpsMixin):
             self._update_inplace(result)
             return None
         else:
-            return result
+            return result  # pyrefly: ignore[bad-return]
 
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "subset"])
     def duplicated(
@@ -9361,7 +9360,7 @@ class DataFrame(NDFrame, OpsMixin):
     # Sorting
     # error: Signature of "sort_values" incompatible with supertype "NDFrame"
     @overload  # type: ignore[override]
-    def sort_values(
+    def sort_values(  # pyrefly: ignore[bad-override, inconsistent-overload-default]
         self,
         by: IndexLabel,
         *,
@@ -9604,11 +9603,12 @@ class DataFrame(NDFrame, OpsMixin):
         # error: Argument 1 to "len" has incompatible type "Union[bool, List[bool]]";
         # expected "Sized"
         if is_sequence(ascending) and (
-            len(by) != len(ascending)  # type: ignore[arg-type]
+            len(by) != len(ascending)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
         ):
             # error: Argument 1 to "len" has incompatible type "Union[bool,
             # List[bool]]"; expected "Sized"
             raise ValueError(
+                # pyrefly: ignore[bad-argument-type]
                 f"Length of ascending ({len(ascending)})"  # type: ignore[arg-type]
                 f" != length of by ({len(by)})"
             )
@@ -9692,7 +9692,7 @@ class DataFrame(NDFrame, OpsMixin):
     ) -> None: ...
 
     @overload
-    def sort_index(
+    def sort_index(  # pyrefly: ignore[inconsistent-overload-default]
         self,
         *,
         axis: Axis = ...,
@@ -9990,7 +9990,7 @@ class DataFrame(NDFrame, OpsMixin):
             counts /= counts.sum()
 
         # Force MultiIndex for a list_like subset with a single column
-        if is_list_like(subset) and len(subset) == 1:  # type: ignore[arg-type]
+        if is_list_like(subset) and len(subset) == 1:  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             counts.index = MultiIndex.from_arrays(
                 [counts.index], names=[counts.index.name]
             )
@@ -10587,7 +10587,7 @@ class DataFrame(NDFrame, OpsMixin):
         else:
             result = result.reindex(join_columns, axis=1)
 
-        return result
+        return result  # pyrefly: ignore[no-any-return-implicit]
 
     def _should_reindex_frame_op(self, right, op, axis: int, fill_value, level) -> bool:
         """
@@ -13461,7 +13461,7 @@ class DataFrame(NDFrame, OpsMixin):
         4    a     a  5.0   5.0  5.0   5.0
         """
         return super().compare(
-            other=other,
+            other=other,  # pyrefly: ignore[bad-argument-type]
             align_axis=align_axis,
             keep_shape=keep_shape,
             keep_equal=keep_equal,
@@ -13643,7 +13643,7 @@ class DataFrame(NDFrame, OpsMixin):
                 # the correct dtype without any additional casting
                 # error: No overload variant of "maybe_downcast_to_dtype" matches
                 # argument types "Union[Series, Hashable]", "dtype[Any]"
-                arr = maybe_downcast_to_dtype(  # type: ignore[call-overload]
+                arr = maybe_downcast_to_dtype(  # type: ignore[call-overload]  # pyrefly: ignore[no-matching-overload]
                     arr, new_dtype
                 )
 
@@ -13903,7 +13903,7 @@ class DataFrame(NDFrame, OpsMixin):
                     mask = notna(this)
 
             # don't overwrite columns unnecessarily
-            if mask.all():
+            if mask.all():  # pyrefly: ignore[invalid-argument]
                 continue
 
             self.loc[index_intersection, col] = this.where(mask, that)
@@ -14739,7 +14739,7 @@ class DataFrame(NDFrame, OpsMixin):
             if not isinstance(level, (tuple, list)):
                 level = [level]
             level = [self.columns._get_level_number(lev) for lev in level]
-            result = stack_v3(self, level)
+            result = stack_v3(self, level)  # pyrefly: ignore[bad-argument-type]
 
         return result.__finalize__(self, method="stack")
 
@@ -14858,7 +14858,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         df = self.reset_index(drop=True)
         if len(columns) == 1:
-            result = df[columns[0]].explode()
+            result = df[columns[0]].explode()  # pyrefly: ignore[missing-argument]
         else:
             mylen = lambda x: len(x) if (is_list_like(x) and len(x) > 0) else 1
             exploded = {}
@@ -14870,12 +14870,12 @@ class DataFrame(NDFrame, OpsMixin):
                     values, counts = reshape.explode(np.asarray(series._values))
                     exploded[c] = Series(
                         values,
-                        index=df.index.repeat(counts),  # type: ignore[arg-type]
+                        index=df.index.repeat(counts),  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
                         copy=False,
                     )
                 else:
                     counts = series.apply(mylen).to_numpy()
-                    exploded[c] = series.explode()
+                    exploded[c] = series.explode()  # pyrefly: ignore[missing-argument, unsupported-operation]
 
                 if counts0 is None:
                     counts0 = counts
@@ -14886,7 +14886,7 @@ class DataFrame(NDFrame, OpsMixin):
         if ignore_index:
             result.index = default_index(len(result))
         else:
-            result.index = self.index.take(result.index)  # type: ignore[arg-type]
+            result.index = self.index.take(result.index)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
         result = result.reindex(columns=self.columns)
 
         return result.__finalize__(self, method="explode")
@@ -15228,7 +15228,7 @@ class DataFrame(NDFrame, OpsMixin):
                 # in the periods == 0 case, this is equivalent diff of 0 periods
                 #  along axis=0, and the Manager method may be somewhat more
                 #  performant, so we dispatch in that case.
-                shifted = self.shift(periods, axis=axis)
+                shifted = self.shift(periods, axis=axis)  # pyrefly: ignore[bad-argument-type]
 
                 def array_op(left: ArrayLike, right: ArrayLike) -> ArrayLike:
                     # GH#52579 bool has no subtraction; use xor like axis=0
@@ -15243,7 +15243,7 @@ class DataFrame(NDFrame, OpsMixin):
             # With periods=0 this is equivalent to a diff with axis=0
             axis = 0
 
-        new_data = self._mgr.diff(n=periods)
+        new_data = self._mgr.diff(n=periods)  # pyrefly: ignore[bad-argument-type]
         res_df = self._constructor_from_mgr(new_data, axes=new_data.axes)
         return res_df.__finalize__(self, "diff")
 
@@ -15393,7 +15393,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         axis = self._get_axis_number(axis)
 
-        op = frame_apply(self, func=func, axis=axis, args=args, kwargs=kwargs)
+        op = frame_apply(self, func=func, axis=axis, args=args, kwargs=kwargs)  # pyrefly: ignore[bad-argument-type]
         result = op.agg()
         result = reconstruct_and_relabel_result(result, func, **kwargs)
         return result
@@ -15955,7 +15955,7 @@ class DataFrame(NDFrame, OpsMixin):
         def infer(x):
             return x._map_values(func, na_action=na_action)
 
-        return self.apply(infer).__finalize__(self, "map")
+        return self.apply(infer).__finalize__(self, "map")  # pyrefly: ignore[no-any-return-implicit]
 
     # ----------------------------------------------------------------------
     # Merging / joining methods
@@ -16047,7 +16047,7 @@ class DataFrame(NDFrame, OpsMixin):
                     #  optimization must not make a working append raise.
                     adopt = False
                 if adopt:
-                    row_df.isetitem(i, casted)
+                    row_df.isetitem(i, casted)  # pyrefly: ignore[unbound-name]
 
         from pandas.core.reshape.concat import concat
 
@@ -16354,7 +16354,7 @@ class DataFrame(NDFrame, OpsMixin):
                     validate=validate,
                 )
 
-            return joined
+            return joined  # pyrefly: ignore[bad-return]
 
     def merge(
         self,
@@ -16731,7 +16731,7 @@ class DataFrame(NDFrame, OpsMixin):
             # Argument "decimals" to "round" of "BaseBlockManager" has incompatible
             # type "Union[int, integer[Any]]"; expected "int"
             new_mgr = self._mgr.round(
-                decimals=decimals,  # type: ignore[arg-type]
+                decimals=decimals,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             )
             return self._constructor_from_mgr(new_mgr, axes=new_mgr.axes).__finalize__(
                 self, method="round"
@@ -17232,7 +17232,7 @@ class DataFrame(NDFrame, OpsMixin):
                 #  result; a correlation coefficient is a float, see
                 #  test_corrwith_series_ea_frame_is_float64. GH#61812
                 result = result.astype(np.float64)
-            return result
+            return result  # pyrefly: ignore[no-any-return-implicit]
 
         if numeric_only:
             other = other._get_numeric_data()
@@ -17422,7 +17422,7 @@ class DataFrame(NDFrame, OpsMixin):
             if isinstance(dtype, ExtensionDtype):
                 df = df.astype(dtype)
                 arr = concat_compat(list(df._iter_column_arrays()))
-                result = arr._reduce(name, skipna=skipna, keepdims=False, **kwds)
+                result = arr._reduce(name, skipna=skipna, keepdims=False, **kwds)  # pyrefly: ignore[missing-attribute]
             else:
                 arr = df.values
                 result = func(arr)
@@ -17604,7 +17604,7 @@ class DataFrame(NDFrame, OpsMixin):
             dtypes = [blk.dtype for blk in self._mgr.blocks]
             # skip structured blocks; np.result_type raises on dtype.kind "V"
             if all(dtype.kind in "biufc" for dtype in dtypes):
-                acc_dtype = np.result_type(*dtypes)  # type: ignore[arg-type]
+                acc_dtype = np.result_type(*dtypes)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
                 if name == "mean" and acc_dtype.kind not in "fc":
                     # nanmean sums integers in f8 too; a bool sum is exact in f8
                     acc_dtype = np.dtype(np.float64)
@@ -17647,7 +17647,7 @@ class DataFrame(NDFrame, OpsMixin):
             if name in ("min", "max"):
                 middle = ufunc.reduce(vals, axis=0)
             elif name == "mean":
-                middle = nanops.nansum(vals, axis=0, skipna=skipna, min_count=0)  # type: ignore[arg-type]
+                middle = nanops.nansum(vals, axis=0, skipna=skipna, min_count=0)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             elif name in ("sum", "prod"):
                 # min_count=0 here so each block produces a result;
                 # the actual min_count threshold is applied across
@@ -17656,9 +17656,9 @@ class DataFrame(NDFrame, OpsMixin):
             else:
                 middle = func(vals, axis=0, skipna=skipna)
             if result is None:
-                result = middle.copy()
+                result = middle.copy()  # pyrefly: ignore[missing-attribute]
             else:
-                result = ufunc(result, middle)
+                result = ufunc(result, middle)  # pyrefly: ignore[no-matching-overload]
 
         # Handle min_count for sum/prod, and compute mean from sum/count
         if name in ("sum", "prod", "mean"):
@@ -17692,7 +17692,7 @@ class DataFrame(NDFrame, OpsMixin):
 
     # error: Signature of "any" incompatible with supertype "NDFrame"
     @overload  # type: ignore[override]
-    def any(
+    def any(  # pyrefly: ignore[bad-override]
         self,
         *,
         axis: Axis = ...,
@@ -17984,7 +17984,7 @@ class DataFrame(NDFrame, OpsMixin):
 
     # error: Signature of "min" incompatible with supertype "NDFrame"
     @overload  # type: ignore[override]
-    def min(
+    def min(  # pyrefly: ignore[bad-override]
         self,
         *,
         axis: Axis = ...,
@@ -18092,7 +18092,7 @@ class DataFrame(NDFrame, OpsMixin):
 
     # error: Signature of "max" incompatible with supertype "NDFrame"
     @overload  # type: ignore[override]
-    def max(
+    def max(  # pyrefly: ignore[bad-override]
         self,
         *,
         axis: Axis = ...,
@@ -18298,7 +18298,7 @@ class DataFrame(NDFrame, OpsMixin):
         )
         if isinstance(result, Series):
             result = result.__finalize__(self, method="sum")
-        return result
+        return result  # pyrefly: ignore[no-any-return-explicit]
 
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def prod(
@@ -18391,11 +18391,11 @@ class DataFrame(NDFrame, OpsMixin):
         )
         if isinstance(result, Series):
             result = result.__finalize__(self, method="prod")
-        return result
+        return result  # pyrefly: ignore[no-any-return-explicit]
 
     # error: Signature of "mean" incompatible with supertype "NDFrame"
     @overload  # type: ignore[override]
-    def mean(
+    def mean(  # pyrefly: ignore[bad-override]
         self,
         *,
         axis: Axis = ...,
@@ -18518,7 +18518,7 @@ class DataFrame(NDFrame, OpsMixin):
 
     # error: Signature of "median" incompatible with supertype "NDFrame"
     @overload  # type: ignore[override]
-    def median(
+    def median(  # pyrefly: ignore[bad-override]
         self,
         *,
         axis: Axis = ...,
@@ -18641,7 +18641,7 @@ class DataFrame(NDFrame, OpsMixin):
 
     # error: Signature of "sem" incompatible with supertype "NDFrame"
     @overload  # type: ignore[override]
-    def sem(
+    def sem(  # pyrefly: ignore[bad-override]
         self,
         *,
         axis: Axis = ...,
@@ -18762,7 +18762,7 @@ class DataFrame(NDFrame, OpsMixin):
 
     # error: Signature of "var" incompatible with supertype "NDFrame"
     @overload  # type: ignore[override]
-    def var(
+    def var(  # pyrefly: ignore[bad-override]
         self,
         *,
         axis: Axis = ...,
@@ -18882,7 +18882,7 @@ class DataFrame(NDFrame, OpsMixin):
 
     # error: Signature of "std" incompatible with supertype "NDFrame"
     @overload  # type: ignore[override]
-    def std(
+    def std(  # pyrefly: ignore[bad-override]
         self,
         *,
         axis: Axis = ...,
@@ -19010,7 +19010,7 @@ class DataFrame(NDFrame, OpsMixin):
 
     # error: Signature of "skew" incompatible with supertype "NDFrame"
     @overload  # type: ignore[override]
-    def skew(
+    def skew(  # pyrefly: ignore[bad-override]
         self,
         *,
         axis: Axis = ...,
@@ -19131,7 +19131,7 @@ class DataFrame(NDFrame, OpsMixin):
 
     # error: Signature of "kurt" incompatible with supertype "NDFrame"
     @overload  # type: ignore[override]
-    def kurt(
+    def kurt(  # pyrefly: ignore[bad-override]
         self,
         *,
         axis: Axis = ...,
@@ -19256,10 +19256,10 @@ class DataFrame(NDFrame, OpsMixin):
         return result
 
     # error: Incompatible types in assignment
-    kurtosis = kurt  # type: ignore[assignment]
+    kurtosis = kurt  # type: ignore[assignment]  # pyrefly: ignore[bad-override]
     product = prod
 
-    def cummin(
+    def cummin(  # pyrefly: ignore[bad-override]
         self,
         axis: Axis = 0,
         skipna: bool = True,
@@ -19365,9 +19365,9 @@ class DataFrame(NDFrame, OpsMixin):
         2  1.0  0.0
         """
         data = self._get_numeric_data() if numeric_only else self
-        return NDFrame.cummin(data, axis, skipna, *args, **kwargs)
+        return NDFrame.cummin(data, axis, skipna, *args, **kwargs)  # pyrefly: ignore[bad-return]
 
-    def cummax(
+    def cummax(  # pyrefly: ignore[bad-override]
         self,
         axis: Axis = 0,
         skipna: bool = True,
@@ -19473,9 +19473,9 @@ class DataFrame(NDFrame, OpsMixin):
         2  1.0  1.0
         """
         data = self._get_numeric_data() if numeric_only else self
-        return NDFrame.cummax(data, axis, skipna, *args, **kwargs)
+        return NDFrame.cummax(data, axis, skipna, *args, **kwargs)  # pyrefly: ignore[bad-return]
 
-    def cumsum(
+    def cumsum(  # pyrefly: ignore[bad-override]
         self,
         axis: Axis = 0,
         skipna: bool = True,
@@ -19581,9 +19581,9 @@ class DataFrame(NDFrame, OpsMixin):
         2  1.0  1.0
         """
         data = self._get_numeric_data() if numeric_only else self
-        return NDFrame.cumsum(data, axis, skipna, *args, **kwargs)
+        return NDFrame.cumsum(data, axis, skipna, *args, **kwargs)  # pyrefly: ignore[bad-return]
 
-    def cumprod(
+    def cumprod(  # pyrefly: ignore[bad-override]
         self,
         axis: Axis = 0,
         skipna: bool = True,
@@ -19687,7 +19687,7 @@ class DataFrame(NDFrame, OpsMixin):
         2  1.0  0.0
         """
         data = self._get_numeric_data() if numeric_only else self
-        return NDFrame.cumprod(data, axis, skipna, *args, **kwargs)
+        return NDFrame.cumprod(data, axis, skipna, *args, **kwargs)  # pyrefly: ignore[bad-return]
 
     def nunique(self, axis: Axis = 0, dropna: bool = True) -> Series:
         """
@@ -19734,7 +19734,7 @@ class DataFrame(NDFrame, OpsMixin):
             #  result; a count of distinct values stays int64, as in count()
             #  and groupby.nunique. GH#61812
             result = result.astype(np.int64)
-        return result
+        return result  # pyrefly: ignore[no-any-return-implicit]
 
     def idxmin(
         self, axis: Axis = 0, skipna: bool = True, numeric_only: bool = False
@@ -19823,7 +19823,7 @@ class DataFrame(NDFrame, OpsMixin):
         indices = res._values
         # indices will always be np.ndarray since axis is not N
 
-        if (indices == -1).any():
+        if (indices == -1).any():  # pyrefly: ignore[missing-attribute]
             if skipna:
                 msg = "Encountered all NA values"
             else:
@@ -19831,7 +19831,7 @@ class DataFrame(NDFrame, OpsMixin):
             raise ValueError(msg)
 
         index = data._get_axis(axis)
-        result = index.take(indices, allow_fill=True)._values
+        result = index.take(indices, allow_fill=True)._values  # pyrefly: ignore[bad-argument-type]
         final_result = data._constructor_sliced(result, index=data._get_agg_axis(axis))
         return final_result.__finalize__(self, method="idxmin")
 
@@ -19922,7 +19922,7 @@ class DataFrame(NDFrame, OpsMixin):
         indices = res._values
         # indices will always be 1d array since axis is not None
 
-        if (indices == -1).any():
+        if (indices == -1).any():  # pyrefly: ignore[missing-attribute]
             if skipna:
                 msg = "Encountered all NA values"
             else:
@@ -19930,7 +19930,7 @@ class DataFrame(NDFrame, OpsMixin):
             raise ValueError(msg)
 
         index = data._get_axis(axis)
-        result = index.take(indices, allow_fill=True)._values
+        result = index.take(indices, allow_fill=True)._values  # pyrefly: ignore[bad-argument-type]
         final_result = data._constructor_sliced(result, index=data._get_agg_axis(axis))
         return final_result.__finalize__(self, method="idxmax")
 
@@ -20039,7 +20039,7 @@ class DataFrame(NDFrame, OpsMixin):
         if data.empty:
             data.index = default_index(0)
 
-        return data
+        return data  # pyrefly: ignore[no-any-return-implicit]
 
     @overload
     def quantile(
@@ -20176,7 +20176,7 @@ class DataFrame(NDFrame, OpsMixin):
             # BlockManager.quantile expects listlike, so we wrap and unwrap here
             # error: List item 0 has incompatible type "float | ExtensionArray |
             # ndarray[Any, Any] | Index | Series | Sequence[float]"; expected "float"
-            res_df = self.quantile(
+            res_df = self.quantile(  # pyrefly: ignore[no-matching-overload]
                 [q],  # type: ignore[list-item]
                 axis=axis,
                 numeric_only=numeric_only,
@@ -20541,7 +20541,7 @@ class DataFrame(NDFrame, OpsMixin):
                 # Series], List[Any], range]"
                 result = algorithms.isin(
                     x.ravel(),
-                    values,  # type: ignore[arg-type]
+                    values,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
                 )
                 return result.reshape(x.shape)
 
@@ -20561,8 +20561,8 @@ class DataFrame(NDFrame, OpsMixin):
         "columns": 1,
     }
     _AXIS_LEN = len(_AXIS_ORDERS)
-    _info_axis_number: Literal[1] = 1
-    _info_axis_name: Literal["columns"] = "columns"
+    _info_axis_number: Literal[1] = 1  # pyrefly: ignore[bad-override-mutable-attribute]
+    _info_axis_name: Literal["columns"] = "columns"  # pyrefly: ignore[bad-override-mutable-attribute]
 
     index = properties.AxisProperty(
         axis=1,
@@ -20665,7 +20665,7 @@ class DataFrame(NDFrame, OpsMixin):
         }
 
     @property
-    def values(self) -> np.ndarray:
+    def values(self) -> np.ndarray:  # pyrefly: ignore[bad-override]
         """
         Return a Numpy representation of the DataFrame.
 

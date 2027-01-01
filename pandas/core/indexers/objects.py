@@ -206,7 +206,7 @@ class VariableWindowIndexer(BaseIndexer):
             num_values,
             self.window_size,
             min_periods,
-            center,  # type: ignore[arg-type]
+            center,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             closed,
             self.index_array,
         )

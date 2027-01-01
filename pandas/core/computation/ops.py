@@ -87,7 +87,7 @@ LOCAL_TAG = "__pd_eval_local_"
 class Term:
     def __new__(cls, name, env, side=None, encoding=None):
         klass = Constant if not isinstance(name, str) else cls
-        supr_new = super(Term, klass).__new__
+        supr_new = super(Term, klass).__new__  # pyrefly: ignore[invalid-argument]
         return supr_new(klass)
 
     is_local: bool
@@ -104,7 +104,7 @@ class Term:
 
     @property
     def local_name(self) -> str:
-        return self.name.replace(LOCAL_TAG, "")
+        return self.name.replace(LOCAL_TAG, "")  # pyrefly: ignore[no-any-return-implicit]
 
     def __repr__(self) -> str:
         return pprint_thing(self.name)
@@ -116,7 +116,7 @@ class Term:
         return self
 
     def _resolve_name(self):
-        local_name = str(self.local_name)
+        local_name = str(self.local_name)  # pyrefly: ignore[unnecessary-type-conversion]
         is_local = self.is_local
         if (
             not str(self.name).startswith(LOCAL_TAG)
@@ -185,7 +185,7 @@ class Term:
         except AttributeError:
             t = self.type
 
-        return issubclass(t, (datetime, np.datetime64))
+        return issubclass(t, (datetime, np.datetime64))  # pyrefly: ignore[bad-argument-type]
 
     @property
     def value(self):
@@ -201,7 +201,7 @@ class Term:
 
     @property
     def ndim(self) -> int:
-        return self._value.ndim
+        return self._value.ndim  # pyrefly: ignore[no-any-return-implicit]
 
 
 class Constant(Term):
@@ -255,7 +255,7 @@ class Op:
             The "pre-evaluated" expression as an instance of ``term_type``
         """
         # error: "Op" not callable
-        res = self(env)  # type: ignore[operator]
+        res = self(env)  # type: ignore[operator]  # pyrefly: ignore[not-callable]
         name = env.add_tmp(res)
         return term_type(name, env=env)
 
@@ -346,7 +346,7 @@ _arith_ops_dict = dict(zip(ARITH_OPS_SYMS, _arith_ops_funcs, strict=True))
 _binary_ops_dict = {}
 
 for d in (_cmp_ops_dict, _bool_ops_dict, _arith_ops_dict):
-    _binary_ops_dict.update(d)
+    _binary_ops_dict.update(d)  # pyrefly: ignore[no-matching-overload]
 
 
 def is_term(obj) -> bool:
@@ -576,7 +576,7 @@ class UnaryOp(Op):
 
     def __call__(self, env) -> MathCall:
         operand = self.operand(env)
-        return self.func(operand)
+        return self.func(operand)  # pyrefly: ignore[no-any-return-explicit]
 
     def __repr__(self) -> str:
         if self.op == "not":
@@ -606,7 +606,7 @@ class MathCall(Op):
 
     def __call__(self, env):
         # error: "Op" not callable
-        operands = [op(env) for op in self.operands]  # type: ignore[operator]
+        operands = [op(env) for op in self.operands]  # type: ignore[operator]  # pyrefly: ignore[not-callable]
         return self.func.func(*operands)
 
     def __repr__(self) -> str:

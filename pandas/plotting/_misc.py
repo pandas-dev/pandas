@@ -75,7 +75,7 @@ def table(ax: Axes, data: DataFrame | Series, **kwargs) -> Table:
             ... )
     """
     plot_backend = _get_plot_backend("matplotlib")
-    return plot_backend.table(ax=ax, data=data, **kwargs)
+    return plot_backend.table(ax=ax, data=data, **kwargs)  # pyrefly: ignore[no-any-return-explicit]
 
 
 @set_module("pandas.plotting")
@@ -252,7 +252,7 @@ def scatter_matrix(
               dtype=object)
     """
     plot_backend = _get_plot_backend("matplotlib")
-    return plot_backend.scatter_matrix(
+    return plot_backend.scatter_matrix(  # pyrefly: ignore[no-any-return-explicit]
         frame=frame,
         alpha=alpha,
         figsize=figsize,
@@ -346,7 +346,7 @@ def radviz(
         >>> pd.plotting.radviz(df, "Category")  # doctest: +SKIP
     """
     plot_backend = _get_plot_backend("matplotlib")
-    return plot_backend.radviz(
+    return plot_backend.radviz(  # pyrefly: ignore[no-any-return-explicit]
         frame=frame,
         class_column=class_column,
         ax=ax,
@@ -437,7 +437,7 @@ def andrews_curves(
         >>> pd.plotting.andrews_curves(df, "Name")  # doctest: +SKIP
     """
     plot_backend = _get_plot_backend("matplotlib")
-    return plot_backend.andrews_curves(
+    return plot_backend.andrews_curves(  # pyrefly: ignore[no-any-return-explicit]
         frame=frame,
         class_column=class_column,
         ax=ax,
@@ -504,7 +504,7 @@ def bootstrap_plot(
         <Figure size 640x480 with 6 Axes>
     """
     plot_backend = _get_plot_backend("matplotlib")
-    return plot_backend.bootstrap_plot(
+    return plot_backend.bootstrap_plot(  # pyrefly: ignore[no-any-return-explicit]
         series=series, fig=fig, size=size, samples=samples, **kwds
     )
 
@@ -601,7 +601,7 @@ def parallel_coordinates(
         ... )  # doctest: +SKIP
     """
     plot_backend = _get_plot_backend("matplotlib")
-    return plot_backend.parallel_coordinates(
+    return plot_backend.parallel_coordinates(  # pyrefly: ignore[no-any-return-explicit]
         frame=frame,
         class_column=class_column,
         cols=cols,
@@ -670,7 +670,7 @@ def lag_plot(series: Series, lag: int = 1, ax: Axes | None = None, **kwds) -> Ax
         >>> _ = pd.plotting.lag_plot(s, lag=1)
     """
     plot_backend = _get_plot_backend("matplotlib")
-    return plot_backend.lag_plot(series=series, lag=lag, ax=ax, **kwds)
+    return plot_backend.lag_plot(series=series, lag=lag, ax=ax, **kwds)  # pyrefly: ignore[no-any-return-explicit]
 
 
 @set_module("pandas.plotting")
@@ -735,7 +735,7 @@ def autocorrelation_plot(series: Series, ax: Axes | None = None, **kwargs) -> Ax
         >>> pd.plotting.autocorrelation_plot(s)  # doctest: +SKIP
     """
     plot_backend = _get_plot_backend("matplotlib")
-    return plot_backend.autocorrelation_plot(series=series, ax=ax, **kwargs)
+    return plot_backend.autocorrelation_plot(series=series, ax=ax, **kwargs)  # pyrefly: ignore[no-any-return-explicit]
 
 
 class _Options(dict[str, Any]):
@@ -774,7 +774,7 @@ class _Options(dict[str, Any]):
     _ALIASES = {"x_compat": "xaxis.compat"}
     _DEFAULT_KEYS = ["xaxis.compat"]
 
-    def __init__(self) -> None:
+    def __init__(self) -> None:  # pyrefly: ignore[missing-super-call]
         super().__setitem__("xaxis.compat", False)
 
     def __getitem__(self, key):

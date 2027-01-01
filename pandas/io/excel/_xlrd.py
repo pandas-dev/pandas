@@ -20,7 +20,7 @@ from pandas.util._exceptions import find_stack_level
 from pandas.io.excel._base import BaseExcelReader
 
 if TYPE_CHECKING:
-    from xlrd import Book
+    from xlrd import Book  # pyrefly: ignore[untyped-import]
 
     from pandas._typing import (
         Scalar,
@@ -72,12 +72,12 @@ class XlrdReader(BaseExcelReader["Book"]):
 
     @property
     def _workbook_class(self) -> type[Book]:
-        from xlrd import Book
+        from xlrd import Book  # pyrefly: ignore[untyped-import]
 
         return Book
 
     def load_workbook(self, filepath_or_buffer, engine_kwargs) -> Book:
-        from xlrd import open_workbook
+        from xlrd import open_workbook  # pyrefly: ignore[untyped-import]
 
         if hasattr(filepath_or_buffer, "read"):
             data = filepath_or_buffer.read()
@@ -97,10 +97,10 @@ class XlrdReader(BaseExcelReader["Book"]):
         self.raise_if_bad_sheet_by_index(index)
         return self.book.sheet_by_index(index)
 
-    def get_sheet_data(
+    def get_sheet_data(  # pyrefly: ignore[bad-override-param-name]
         self, sheet, file_rows_needed: int | None = None
     ) -> list[list[Scalar]]:
-        from xlrd import (
+        from xlrd import (  # pyrefly: ignore[untyped-import]
             XL_CELL_BOOLEAN,
             XL_CELL_DATE,
             XL_CELL_ERROR,

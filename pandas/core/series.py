@@ -345,8 +345,8 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     _typ = "series"
     _HANDLED_TYPES = (Index, ExtensionArray, np.ndarray)
 
-    _name: Hashable
-    _metadata: list[str] = ["_name"]
+    _name: Hashable  # pyrefly: ignore[uninitialized-instance-variable]
+    _metadata: list[str] = ["_name"]  # pyrefly: ignore[not-a-type]
     _internal_names_set = {"index", "name"} | NDFrame._internal_names_set
     _accessors = {"dt", "cat", "str", "sparse"}
     _hidden_attrs = (
@@ -356,7 +356,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     def __init_subclass__(cls, **kwargs) -> None:
         super().__init_subclass__(**kwargs)
         if "_name" not in cls._metadata:
-            cls._metadata = [*cls._metadata, "_name"]
+            cls._metadata = [*cls._metadata, "_name"]  # pyrefly: ignore[instance-var-assign]
 
     # similar to __array_priority__, positions Series after DataFrame
     #  but before Index and ExtensionArray.  Should NOT be overridden by subclasses.
@@ -368,12 +368,12 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         base.IndexOpsMixin.hasnans.fget,  # type: ignore[attr-defined]
         doc=base.IndexOpsMixin.hasnans.__doc__,
     )
-    _mgr: SingleBlockManager
+    _mgr: SingleBlockManager  # pyrefly: ignore[bad-override-mutable-attribute, uninitialized-instance-variable]
 
     # ----------------------------------------------------------------------
     # Constructors
 
-    def __init__(
+    def __init__(  # pyrefly: ignore[missing-super-call]
         self,
         data=None,
         index=None,
@@ -511,14 +511,14 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                     "single column, use df.iloc[:, 0]."
                 )
             data = com.maybe_iterable_to_list(data)
-            if is_list_like(data) and not len(data) and dtype is None:
+            if is_list_like(data) and not len(data) and dtype is None:  # pyrefly: ignore[bad-argument-type]
                 # GH 29405: Pre-2.0, this defaulted to float.
                 dtype = np.dtype(object)
 
         if index is None:
             if not is_list_like(data):
                 data = [data]
-            index = default_index(len(data))
+            index = default_index(len(data))  # pyrefly: ignore[bad-argument-type]
         elif is_list_like(data):
             com.require_length_match(data, index)
 
@@ -789,7 +789,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             object.__setattr__(self, "_groupby_pinned_name", lib.no_default)
 
     @property
-    def values(self):
+    def values(self):  # pyrefly: ignore[bad-override]
         """
         Return Series as ndarray or ndarray-like depending on the dtype.
 
@@ -1084,7 +1084,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
     # indexers
     @property
-    def axes(self) -> list[Index]:
+    def axes(self) -> list[Index]:  # pyrefly: ignore[not-a-type]
         """
         Return a list of the row axis labels.
         """
@@ -1118,7 +1118,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         out._name = self._name
         return out.__finalize__(self)
 
-    def __getitem__(self, key):
+    def __getitem__(self, key):  # pyrefly: ignore[bad-override-param-name]
         check_dict_or_set_indexers(key)
         key = com.apply_if_callable(key, self)
 
@@ -1184,7 +1184,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             # mpl compat if we look up e.g. ser[:, np.newaxis];
             #  see tests.series.timeseries.test_mpl_compat_hack
             # the asarray is needed to avoid returning a 2D DatetimeArray
-            result = np.asarray(self._values[key])
+            result = np.asarray(self._values[key])  # pyrefly: ignore[bad-index]
             disallow_ndim_indexing(result)
             return result
 
@@ -1234,7 +1234,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                 )
 
             new_index = mi[loc]
-            new_index = maybe_droplevels(new_index, label)
+            new_index = maybe_droplevels(new_index, label)  # pyrefly: ignore[bad-argument-type]
             new_ser = self._constructor(
                 new_values, index=new_index, name=self.name, copy=False
             )
@@ -1460,7 +1460,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         )
 
     @overload
-    def reset_index(
+    def reset_index(  # pyrefly: ignore[inconsistent-overload-default]
         self,
         level: IndexLabel = ...,
         *,
@@ -1656,14 +1656,14 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     # Rendering Methods
 
     @reprlib.recursive_repr("...")  # GH#25833
-    def __repr__(self) -> str:
+    def __repr__(self) -> str:  # pyrefly: ignore[not-a-type]
         """
         Return a string representation for a particular Series.
         """
         repr_params = fmt.get_series_repr_params()
         return self.to_string(**repr_params)
 
-    def _repr_html_(self) -> str | None:
+    def _repr_html_(self) -> str | None:  # pyrefly: ignore[not-a-type]
         """
         Return a html representation for a particular Series.
 
@@ -1702,7 +1702,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         destination: None = ...,
         /,
         *,
-        na_rep: str | lib.NoDefault = ...,
+        na_rep: str | lib.NoDefault = ...,  # pyrefly: ignore[not-a-type]
         float_format: fmt.FloatFormatType | None = ...,
         header: bool = ...,
         index: bool = ...,
@@ -1711,15 +1711,15 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         name=...,
         max_rows: int | None = ...,
         min_rows: int | None = ...,
-    ) -> str: ...
+    ) -> str: ...  # pyrefly: ignore[not-a-type]
 
     @overload
     def to_string(
         self,
-        destination: FilePath | WriteBuffer[str],
+        destination: FilePath | WriteBuffer[str],  # pyrefly: ignore[not-a-type]
         /,
         *,
-        na_rep: str | lib.NoDefault = ...,
+        na_rep: str | lib.NoDefault = ...,  # pyrefly: ignore[not-a-type]
         float_format: fmt.FloatFormatType | None = ...,
         header: bool = ...,
         index: bool = ...,
@@ -1736,9 +1736,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     )
     def to_string(
         self,
-        destination: FilePath | WriteBuffer[str] | None = None,
+        destination: FilePath | WriteBuffer[str] | None = None,  # pyrefly: ignore[not-a-type]
         /,
-        na_rep: str | lib.NoDefault = lib.no_default,
+        na_rep: str | lib.NoDefault = lib.no_default,  # pyrefly: ignore[not-a-type]
         float_format: fmt.FloatFormatType | None = None,
         header: bool = True,
         index: bool = True,
@@ -1747,7 +1747,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         name: bool = False,
         max_rows: int | None = None,
         min_rows: int | None = None,
-    ) -> str | None:
+    ) -> str | None:  # pyrefly: ignore[not-a-type]
         """
         Render a string representation of the Series.
 
@@ -1830,7 +1830,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         elif hasattr(destination, "write"):
             destination.write(result)
         else:
-            with open(destination, "w", encoding="utf-8") as f:
+            with open(destination, "w", encoding="utf-8") as f:  # pyrefly: ignore[no-matching-overload]
                 f.write(result)
         return None
 
@@ -1840,19 +1840,19 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         destination: None = ...,
         /,
         *,
-        mode: str = ...,
+        mode: str = ...,  # pyrefly: ignore[not-a-type]
         index: bool = ...,
         storage_options: StorageOptions | None = ...,
         **kwargs,
-    ) -> str: ...
+    ) -> str: ...  # pyrefly: ignore[not-a-type]
 
     @overload
     def to_markdown(
         self,
-        destination: IO[str],
+        destination: IO[str],  # pyrefly: ignore[not-a-type]
         /,
         *,
-        mode: str = ...,
+        mode: str = ...,  # pyrefly: ignore[not-a-type]
         index: bool = ...,
         storage_options: StorageOptions | None = ...,
         **kwargs,
@@ -1861,14 +1861,14 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     @overload
     def to_markdown(
         self,
-        destination: IO[str] | None,
+        destination: IO[str] | None,  # pyrefly: ignore[not-a-type]
         /,
         *,
-        mode: str = ...,
+        mode: str = ...,  # pyrefly: ignore[not-a-type]
         index: bool = ...,
         storage_options: StorageOptions | None = ...,
         **kwargs,
-    ) -> str | None: ...
+    ) -> str | None: ...  # pyrefly: ignore[not-a-type]
 
     @deprecate_first_arg_keyword(Pandas4Warning, "buf")
     @deprecate_nonkeyword_arguments(
@@ -1876,13 +1876,13 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     )
     def to_markdown(
         self,
-        destination: IO[str] | None = None,
+        destination: IO[str] | None = None,  # pyrefly: ignore[not-a-type]
         /,
-        mode: str = "wt",
+        mode: str = "wt",  # pyrefly: ignore[not-a-type]
         index: bool = True,
         storage_options: StorageOptions | None = None,
         **kwargs,
-    ) -> str | None:
+    ) -> str | None:  # pyrefly: ignore[not-a-type]
         """
         Print Series in Markdown-friendly format.
 
@@ -1968,7 +1968,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
     # ----------------------------------------------------------------------
 
-    def items(self) -> Iterable[tuple[Hashable, Any]]:
+    def items(self) -> Iterable[tuple[Hashable, Any]]:  # pyrefly: ignore[bad-override]
         """
         Lazily iterate over (index, value) tuples.
 
@@ -2082,18 +2082,18 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
         python_scalars = using_python_scalars()
         if python_scalars and self.dtype == np.dtype(object):
-            return into_c(self.items())
+            return into_c(self.items())  # pyrefly: ignore[no-any-return-implicit]
         elif is_object_dtype(self.dtype) or isinstance(self.dtype, ExtensionDtype):
             box = (
                 na_to_none
                 if python_scalars and self.dtype.kind == "O"
                 else maybe_box_native
             )
-            return into_c((k, box(v)) for k, v in self.items())
+            return into_c((k, box(v)) for k, v in self.items())  # pyrefly: ignore[no-any-return-implicit]
         else:
             # Not an object dtype => all types will be the same so let the default
             # indexer return native python type
-            return into_c(self.items())
+            return into_c(self.items())  # pyrefly: ignore[no-any-return-implicit]
 
     def to_frame(self, name: Hashable = lib.no_default) -> DataFrame:
         """
@@ -2211,7 +2211,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             pass
         ser.name = name
 
-        return ser
+        return ser  # pyrefly: ignore[bad-return]
 
     def _set_name(self, name, inplace: bool = False) -> Series:
         """
@@ -2496,7 +2496,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         >>> s.count()
         2
         """
-        return maybe_unbox_numpy_scalar(notna(self._values).sum().astype("int64"))
+        return maybe_unbox_numpy_scalar(notna(self._values).sum().astype("int64"))  # pyrefly: ignore[no-any-return-explicit]
 
     def mode(self, dropna: bool = True) -> Series:
         """
@@ -2637,7 +2637,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         return super().unique()
 
     @overload
-    def drop_duplicates(
+    def drop_duplicates(  # pyrefly: ignore[inconsistent-overload-default]
         self,
         *,
         keep: DropKeep = ...,
@@ -2919,7 +2919,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         """
         axis = self._get_axis_number(axis)
         iloc = self.argmin(axis, skipna, *args, **kwargs)
-        return self.index[iloc]
+        return self.index[iloc]  # pyrefly: ignore[no-any-return-explicit]
 
     def idxmax(self, axis: Axis = 0, skipna: bool = True, *args, **kwargs) -> Hashable:
         """
@@ -2981,7 +2981,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         """
         axis = self._get_axis_number(axis)
         iloc = self.argmax(axis, skipna, *args, **kwargs)
-        return self.index[iloc]
+        return self.index[iloc]  # pyrefly: ignore[no-any-return-explicit]
 
     def round(self, decimals: int = 0, *args, **kwargs) -> Series:
         """
@@ -3037,7 +3037,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
         if is_object_dtype(self.dtype):
             values = self._values
-            result = lib.map_infer(values, lambda x: round(x, decimals), convert=False)
+            result = lib.map_infer(values, lambda x: round(x, decimals), convert=False)  # pyrefly: ignore[no-matching-overload]
             return self._constructor(result, index=self.index, copy=False).__finalize__(
                 self, method="round"
             )
@@ -3131,7 +3131,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             return self._constructor(result, index=idx, name=self.name)
         else:
             # scalar
-            return result.iloc[0]
+            return result.iloc[0]  # pyrefly: ignore[no-any-return-explicit]
 
     def corr(
         self,
@@ -3222,7 +3222,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                 this_values, other_values, method=method, min_periods=min_periods
             )
             result = maybe_unbox_numpy_scalar(result, object_with_dtype=self)
-            return result
+            return result  # pyrefly: ignore[no-any-return-explicit]
 
         raise ValueError(
             "method must be either 'pearson', "
@@ -3278,7 +3278,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             this_values, other_values, min_periods=min_periods, ddof=ddof
         )
         result = maybe_unbox_numpy_scalar(result, object_with_dtype=self)
-        return result
+        return result  # pyrefly: ignore[no-any-return-explicit]
 
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self"])
     def describe(
@@ -3602,7 +3602,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             result = np.dot(lvals, rvals)
         else:  # pragma: no cover
             raise TypeError(f"unsupported type: {type(other)}")
-        return maybe_unbox_numpy_scalar(result, object_with_dtype=self)
+        return maybe_unbox_numpy_scalar(result, object_with_dtype=self)  # pyrefly: ignore[no-any-return-explicit]
 
     def __matmul__(self, other):
         """
@@ -3617,7 +3617,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         return self.dot(np.transpose(other))
 
     # Signature of "searchsorted" incompatible with supertype "IndexOpsMixin"
-    def searchsorted(  # type: ignore[override]
+    def searchsorted(  # type: ignore[override]  # pyrefly: ignore[bad-override]
         self,
         value: NumpyValueArrayLike | ExtensionArray,
         side: Literal["left", "right"] = "left",
@@ -3818,7 +3818,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         """
 
         return super().compare(
-            other=other,
+            other=other,  # pyrefly: ignore[bad-argument-type]
             align_axis=align_axis,
             keep_shape=keep_shape,
             keep_equal=keep_equal,
@@ -4046,7 +4046,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
         combined = concat([this, other])
         combined = combined.reindex(new_index)
-        return combined.__finalize__(self, method="combine_first")
+        return combined.__finalize__(self, method="combine_first")  # pyrefly: ignore[no-any-return-implicit]
 
     def update(self, other: Series | Sequence[Any] | Mapping[Any, Any]) -> None:
         """
@@ -4144,7 +4144,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     # Reindexing, sorting
 
     @overload
-    def sort_values(
+    def sort_values(  # pyrefly: ignore[inconsistent-overload-default]
         self,
         *,
         axis: Axis = ...,
@@ -4360,7 +4360,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             values_to_sort = cast("Series", ensure_key_mapped(self, key))._values
         else:
             values_to_sort = self._values
-        sorted_index = nargsort(values_to_sort, kind, bool(ascending), na_position)
+        sorted_index = nargsort(values_to_sort, kind, bool(ascending), na_position)  # pyrefly: ignore[unnecessary-type-conversion]
 
         if is_range_indexer(sorted_index, len(sorted_index)):
             result = self if inplace else self.copy(deep=False)
@@ -4401,7 +4401,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     ) -> None: ...
 
     @overload
-    def sort_index(
+    def sort_index(  # pyrefly: ignore[inconsistent-overload-default]
         self,
         *,
         axis: Axis = ...,
@@ -5067,7 +5067,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         dtype: object
         """
         if isinstance(self.dtype, ExtensionDtype):
-            values, counts = self._values._explode()
+            values, counts = self._values._explode()  # pyrefly: ignore[missing-attribute]
         elif len(self) and is_object_dtype(self.dtype):
             values, counts = reshape.explode(np.asarray(self._values))
         else:
@@ -5077,7 +5077,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         if ignore_index:
             index: Index = default_index(len(values))
         else:
-            index = self.index.repeat(counts)
+            index = self.index.repeat(counts)  # pyrefly: ignore[bad-argument-type]
 
         return self._constructor(values, index=index, name=self.name, copy=False)
 
@@ -5433,7 +5433,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             func = dict(kwargs.items())
             kwargs = {}
 
-        op = SeriesApply(self, func, args=args, kwargs=kwargs)
+        op = SeriesApply(self, func, args=args, kwargs=kwargs)  # pyrefly: ignore[bad-argument-type]
         result = op.agg()
         return result
 
@@ -5753,7 +5753,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     ) -> Series | None: ...
 
     @overload
-    def rename(
+    def rename(  # pyrefly: ignore[inconsistent-overload-default]
         self,
         index: Renamer | Hashable | None = ...,
         *,
@@ -5870,7 +5870,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             # type "Union[Union[Mapping[Any, Hashable], Callable[[Any],
             # Hashable]], Hashable, None]"; expected "Union[Mapping[Any,
             # Hashable], Callable[[Any], Hashable], None]"
-            return super()._rename(
+            return super()._rename(  # pyrefly: ignore[no-matching-overload]
                 index,  # type: ignore[arg-type]
                 inplace=inplace,
                 level=level,
@@ -5939,7 +5939,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
     # error: Cannot determine type of 'reindex'
 
-    def reindex(  # type: ignore[override]
+    def reindex(  # type: ignore[override]  # pyrefly: ignore[bad-override-param-name]
         self,
         index=None,
         *,
@@ -6185,7 +6185,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         )
 
     @overload  # type: ignore[override]
-    def rename_axis(
+    def rename_axis(  # pyrefly: ignore[bad-override]
         self,
         mapper: IndexLabel | lib.NoDefault = ...,
         *,
@@ -6196,7 +6196,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     ) -> None: ...
 
     @overload
-    def rename_axis(
+    def rename_axis(  # pyrefly: ignore[inconsistent-overload-default]
         self,
         mapper: IndexLabel | lib.NoDefault = ...,
         *,
@@ -6321,7 +6321,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     ) -> None: ...
 
     @overload
-    def drop(
+    def drop(  # pyrefly: ignore[inconsistent-overload-default]
         self,
         labels: IndexLabel | ListLike = ...,
         *,
@@ -6513,9 +6513,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     def info(
         self,
         verbose: bool | None = None,
-        buf: IO[str] | None = None,
+        buf: IO[str] | None = None,  # pyrefly: ignore[not-a-type]
         max_cols: int | None = None,
-        memory_usage: bool | str | None = None,
+        memory_usage: bool | str | None = None,  # pyrefly: ignore[not-a-type]
         show_counts: bool = True,
     ) -> None:
         """
@@ -6857,11 +6857,11 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                 "'left', 'right', or 'neither'."
             )
 
-        return lmask & rmask
+        return lmask & rmask  # pyrefly: ignore[no-any-return-implicit]
 
     def case_when(
         self,
-        caselist: list[
+        caselist: list[  # pyrefly: ignore[not-a-type]
             tuple[
                 ArrayLike | Callable[[Series], Series | np.ndarray | Sequence[bool]],
                 ArrayLike | Scalar | Callable[[Series], Series | np.ndarray],
@@ -7029,7 +7029,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         2     True
         dtype: bool
         """
-        return NDFrame.isna(self)
+        return NDFrame.isna(self)  # pyrefly: ignore[bad-return]
 
     # error: Cannot determine type of 'isna'
     def isnull(self) -> Series:
@@ -7173,7 +7173,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         return super().notnull()
 
     @overload
-    def dropna(
+    def dropna(  # pyrefly: ignore[inconsistent-overload-default]
         self,
         *,
         axis: Axis = ...,
@@ -7388,7 +7388,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
     def to_period(
         self,
-        freq: str | None = None,
+        freq: str | None = None,  # pyrefly: ignore[not-a-type]
         copy: bool | lib.NoDefault = lib.no_default,
     ) -> Series:
         """
@@ -7452,10 +7452,10 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
     # ----------------------------------------------------------------------
     # Add index
-    _AXIS_ORDERS: list[Literal["index", "columns"]] = ["index"]
+    _AXIS_ORDERS: list[Literal["index", "columns"]] = ["index"]  # pyrefly: ignore[not-a-type]
     _AXIS_LEN = len(_AXIS_ORDERS)
-    _info_axis_number: Literal[0] = 0
-    _info_axis_name: Literal["index"] = "index"
+    _info_axis_number: Literal[0] = 0  # pyrefly: ignore[bad-override-mutable-attribute]
+    _info_axis_name: Literal["index"] = "index"  # pyrefly: ignore[bad-override-mutable-attribute]
 
     index = properties.AxisProperty(
         axis=0,
@@ -7549,7 +7549,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         res_values = ops.logical_op(lvalues, rvalues, op)
         return self._construct_result(res_values, name=res_name, other=other)
 
-    def _arith_method(self, other, op) -> Series:
+    def _arith_method(self, other, op) -> Series:  # pyrefly: ignore[bad-override]
         self, other = self._align_for_op(other)
         return base.IndexOpsMixin._arith_method(self, other, op)
 
@@ -7615,10 +7615,10 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         name = ops.get_op_result_name(self, other)
 
         out = this._construct_result(result, name, other)
-        return cast("Series", out)
+        return cast("Series", out)  # pyrefly: ignore[redundant-cast]
 
     @overload
-    def _construct_result(
+    def _construct_result(  # pyrefly: ignore[bad-override]
         self,
         result: ArrayLike,
         name: Hashable,
@@ -7713,10 +7713,10 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         else:
             if fill_value is not None:
                 if isna(other):
-                    return op(self, fill_value)
+                    return op(self, fill_value)  # pyrefly: ignore[no-any-return-implicit]
                 self = self.fillna(fill_value)
 
-            return op(self, other)
+            return op(self, other)  # pyrefly: ignore[no-any-return-implicit]
 
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
     def eq(
@@ -9211,7 +9211,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         self,
         op,
         # error: Variable "pandas.core.series.Series.str" is not valid as a type
-        name: str,  # type: ignore[valid-type]
+        name: str,  # type: ignore[valid-type]  # pyrefly: ignore[not-a-type]
         *,
         axis: Axis = 0,
         skipna: bool = True,
@@ -9255,7 +9255,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         return result
 
     # error: Signature of "any" incompatible with supertype "NDFrame"
-    def any(  # type: ignore[override]
+    def any(  # type: ignore[override]  # pyrefly: ignore[bad-override]
         self,
         *,
         axis: Axis = 0,
@@ -9379,7 +9379,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         """
         nv.validate_logical_func((), kwargs, fname="any")
         validate_bool_kwarg(skipna, "skipna", none_allowed=False)
-        return self._reduce(
+        return self._reduce(  # pyrefly: ignore[no-any-return-explicit]
             nanops.nanany,
             name="any",
             axis=axis,
@@ -9485,7 +9485,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         """
         nv.validate_logical_func((), kwargs, fname="all")
         validate_bool_kwarg(skipna, "skipna", none_allowed=False)
-        return self._reduce(
+        return self._reduce(  # pyrefly: ignore[no-any-return-explicit]
             nanops.nanall,
             name="all",
             axis=axis,
@@ -10356,7 +10356,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         4    NaN
         dtype: float64
         """
-        return NDFrame.cummin(self, axis, skipna, *args, **kwargs)
+        return NDFrame.cummin(self, axis, skipna, *args, **kwargs)  # pyrefly: ignore[bad-return]
 
     def cummax(self, axis: Axis = 0, skipna: bool = True, *args, **kwargs) -> Self:
         """
@@ -10420,7 +10420,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         4    NaN
         dtype: float64
         """
-        return NDFrame.cummax(self, axis, skipna, *args, **kwargs)
+        return NDFrame.cummax(self, axis, skipna, *args, **kwargs)  # pyrefly: ignore[bad-return]
 
     def cumsum(self, axis: Axis = 0, skipna: bool = True, *args, **kwargs) -> Self:
         """
@@ -10483,7 +10483,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         4    NaN
         dtype: float64
         """
-        return NDFrame.cumsum(self, axis, skipna, *args, **kwargs)
+        return NDFrame.cumsum(self, axis, skipna, *args, **kwargs)  # pyrefly: ignore[bad-return]
 
     def cumprod(self, axis: Axis = 0, skipna: bool = True, *args, **kwargs) -> Self:
         """
@@ -10545,4 +10545,4 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         4    NaN
         dtype: float64
         """
-        return NDFrame.cumprod(self, axis, skipna, *args, **kwargs)
+        return NDFrame.cumprod(self, axis, skipna, *args, **kwargs)  # pyrefly: ignore[bad-return]

@@ -256,8 +256,8 @@ class CSSToExcelConverter:
                     if not v:
                         del d[k]
 
-        remove_none(out)
-        return out
+        remove_none(out)  # pyrefly: ignore[bad-argument-type]
+        return out  # pyrefly: ignore[bad-return]
 
     def build_alignment(self, props: Mapping[str, str]) -> dict[str, bool | str | None]:
         # TODO: text-indent, padding-left -> alignment.indent
@@ -276,7 +276,7 @@ class CSSToExcelConverter:
     def _get_is_wrap_text(self, props: Mapping[str, str]) -> bool | None:
         if props.get("white-space") is None:
             return None
-        return bool(props["white-space"] not in ("nowrap", "pre", "pre-line"))
+        return bool(props["white-space"] not in ("nowrap", "pre", "pre-line"))  # pyrefly: ignore[unnecessary-type-conversion]
 
     def build_border(
         self, props: Mapping[str, str]
@@ -482,7 +482,7 @@ class CSSToExcelConverter:
         return None
 
     def _is_hex_color(self, color_string: str) -> bool:
-        return bool(color_string.startswith("#"))
+        return bool(color_string.startswith("#"))  # pyrefly: ignore[unnecessary-type-conversion]
 
     def _convert_hex_to_excel(self, color_string: str) -> str:
         code = color_string.lstrip("#")
@@ -616,30 +616,30 @@ class ExcelFormatter:
         Remove the rows, columns, levels and names hidden with ``Styler.hide``.
         """
         styler = self.styler
-        rows = np.setdiff1d(self._css_rows, styler.hidden_rows)
-        col_mask = ~np.isin(self._css_cols, styler.hidden_columns)
+        rows = np.setdiff1d(self._css_rows, styler.hidden_rows)  # pyrefly: ignore[missing-attribute]
+        col_mask = ~np.isin(self._css_cols, styler.hidden_columns)  # pyrefly: ignore[missing-attribute]
         df = self.df.iloc[rows, col_mask]
         self._css_rows = rows
         self._css_cols = self._css_cols[col_mask]
 
         new_index = df.index
-        if all(styler.hide_index_):
+        if all(styler.hide_index_):  # pyrefly: ignore[missing-attribute]
             index = False
-        elif any(styler.hide_index_):
-            new_index = new_index.droplevel(list(np.flatnonzero(styler.hide_index_)))
-            self._css_index_levels = np.flatnonzero(~np.array(styler.hide_index_))
-        if styler.hide_index_names:
+        elif any(styler.hide_index_):  # pyrefly: ignore[missing-attribute]
+            new_index = new_index.droplevel(list(np.flatnonzero(styler.hide_index_)))  # pyrefly: ignore[missing-attribute]
+            self._css_index_levels = np.flatnonzero(~np.array(styler.hide_index_))  # pyrefly: ignore[missing-attribute]
+        if styler.hide_index_names:  # pyrefly: ignore[missing-attribute]
             new_index = new_index.set_names([None] * new_index.nlevels)
 
         new_columns = df.columns
-        if all(styler.hide_columns_):
+        if all(styler.hide_columns_):  # pyrefly: ignore[missing-attribute]
             header = False
-        elif any(styler.hide_columns_):
+        elif any(styler.hide_columns_):  # pyrefly: ignore[missing-attribute]
             new_columns = new_columns.droplevel(
-                list(np.flatnonzero(styler.hide_columns_))
+                list(np.flatnonzero(styler.hide_columns_))  # pyrefly: ignore[missing-attribute]
             )
-            self._css_column_levels = np.flatnonzero(~np.array(styler.hide_columns_))
-        if styler.hide_column_names:
+            self._css_column_levels = np.flatnonzero(~np.array(styler.hide_columns_))  # pyrefly: ignore[missing-attribute]
+        if styler.hide_column_names:  # pyrefly: ignore[missing-attribute]
             new_columns = new_columns.set_names([None] * new_columns.nlevels)
 
         self.df = df.set_axis(new_index, axis=0).set_axis(new_columns, axis=1)

@@ -67,12 +67,12 @@ def in_interactive_session() -> bool:
         try:
             import __main__ as main
         except ModuleNotFoundError:
-            return config["mode"]["sim_interactive"]
+            return config["mode"]["sim_interactive"]  # pyrefly: ignore[no-any-return-explicit]
         return not hasattr(main, "__file__") or config["mode"]["sim_interactive"]
 
     try:
         # error: Name '__IPYTHON__' is not defined
-        return __IPYTHON__ or check_main()  # type: ignore[name-defined]
+        return __IPYTHON__ or check_main()  # type: ignore[name-defined]  # pyrefly: ignore[unknown-name]
     except NameError:
         return check_main()
 
@@ -87,7 +87,7 @@ def in_ipython_frontend() -> bool:
     """
     try:
         # error: Name 'get_ipython' is not defined
-        ip = get_ipython()  # type: ignore[name-defined]
+        ip = get_ipython()  # type: ignore[name-defined]  # pyrefly: ignore[unknown-name]
         return "zmq" in str(type(ip)).lower()
     except NameError:
         pass

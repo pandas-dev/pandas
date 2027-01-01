@@ -208,15 +208,15 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
         _ndarray
     """
 
-    _is_recognized_dtype: Callable[[DtypeObj], bool]
-    _recognized_scalars: tuple[type, ...]
-    _ndarray: np.ndarray
+    _is_recognized_dtype: Callable[[DtypeObj], bool]  # pyrefly: ignore[uninitialized-instance-variable]
+    _recognized_scalars: tuple[type, ...]  # pyrefly: ignore[uninitialized-instance-variable]
+    _ndarray: np.ndarray  # pyrefly: ignore[uninitialized-instance-variable]
 
     @cache_readonly
     def _can_hold_na(self) -> bool:
         return True
 
-    def __init__(
+    def __init__(  # pyrefly: ignore[missing-super-call]
         self, data, dtype: Dtype | None = None, freq=None, copy: bool = False
     ) -> None:
         raise AbstractMethodError(self)
@@ -443,7 +443,7 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
 
         elif is_string_dtype(dtype):
             if isinstance(dtype, ExtensionDtype):
-                arr_object = self._format_native_types(na_rep=dtype.na_value)  # type: ignore[arg-type]
+                arr_object = self._format_native_types(na_rep=dtype.na_value)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
                 cls = dtype.construct_array_type()
                 return cls._from_sequence(arr_object, dtype=dtype, copy=False)
             else:
@@ -473,7 +473,7 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
             return np.asarray(self, dtype=dtype)
 
     @overload  # type: ignore[override]
-    def view(self) -> Self: ...
+    def view(self) -> Self: ...  # pyrefly: ignore[bad-override]
 
     @overload
     def view(self, dtype: Literal["M8[ns]"]) -> DatetimeArray: ...
@@ -630,9 +630,9 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
             return result.reshape(value.shape)
 
         if isinstance(value, type(self)):
-            if self.dtype.kind in "mM" and not allow_object and self.unit != value.unit:  # type: ignore[attr-defined]
+            if self.dtype.kind in "mM" and not allow_object and self.unit != value.unit:  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
                 # error: "DatetimeLikeArrayMixin" has no attribute "as_unit"
-                value = value.as_unit(self.unit, round_ok=False)  # type: ignore[attr-defined]
+                value = value.as_unit(self.unit, round_ok=False)  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
             return value
 
         if isinstance(value, list) and len(value) == 0:
@@ -652,9 +652,9 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
                 if (
                     self.dtype.kind in "mM"
                     and not allow_object
-                    and self.unit != converted.unit  # type: ignore[attr-defined]
+                    and self.unit != converted.unit  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
                 ):
-                    converted = converted.as_unit(self.unit, round_ok=False)  # type: ignore[attr-defined]
+                    converted = converted.as_unit(self.unit, round_ok=False)  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
                 if arr.ndim != 1:
                     converted = converted.reshape(arr.shape)
                 return converted
@@ -697,9 +697,9 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
 
         if isinstance(value.dtype, CategoricalDtype):
             # e.g. we have a Categorical holding self.dtype
-            if value.categories.dtype == self.dtype:
+            if value.categories.dtype == self.dtype:  # pyrefly: ignore[missing-attribute]
                 # TODO: do we need equal dtype or just comparable?
-                value = value._internal_get_values()
+                value = value._internal_get_values()  # pyrefly: ignore[missing-attribute]
                 value = extract_array(value, extract_numpy=True)
 
         if allow_object and is_object_dtype(value.dtype):
@@ -711,7 +711,7 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
 
         if self.dtype.kind in "mM" and not allow_object:
             # error: "DatetimeLikeArrayMixin" has no attribute "as_unit"
-            value = value.as_unit(self.unit, round_ok=False)  # type: ignore[attr-defined]
+            value = value.as_unit(self.unit, round_ok=False)  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
         return value
 
     def _validate_setitem_value(self, value):
@@ -733,7 +733,7 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
             # same type as self
             self._check_compatible_with(other)
             other = other._ndarray
-        return other
+        return other  # pyrefly: ignore[no-any-return-implicit]
 
     def fillna(self, value, limit: int | None = None, copy: bool = True) -> Self:
         # Fast path: single-pass Cython using iNaT sentinel. GH#42147
@@ -801,7 +801,7 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
 
         if not isinstance(values, type(self)):
             if values.dtype == object:
-                values = lib.maybe_convert_objects(
+                values = lib.maybe_convert_objects(  # pyrefly: ignore[no-matching-overload]
                     values,  # type: ignore[arg-type]
                     convert_non_numeric=True,
                     dtype_if_all_nat=self.dtype,
@@ -828,7 +828,7 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
             # error: Argument 1 to "_check_compatible_with" of "DatetimeLikeArrayMixin"
             # has incompatible type "ExtensionArray | ndarray[Any, Any]"; expected
             # "Period | Timestamp | Timedelta | NaTType"
-            self._check_compatible_with(values)  # type: ignore[arg-type]
+            self._check_compatible_with(values)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
         except (TypeError, ValueError):
             # Includes tzawareness mismatch and IncompatibleFrequencyError
             return np.zeros(self.shape, dtype=bool)
@@ -848,7 +848,7 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
         """
         return if each value is nan
         """
-        return self.asi8 == iNaT
+        return self.asi8 == iNaT  # pyrefly: ignore[no-any-return-explicit]
 
     @property  # NB: override with cache_readonly in immutable subclasses
     def _hasna(self) -> bool:
@@ -1083,7 +1083,7 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
 
         other = Timestamp(other)
         self, other = self._ensure_matching_resos(other)
-        self = cast("TimedeltaArray", self)
+        self = cast("TimedeltaArray", self)  # pyrefly: ignore[redundant-cast]
 
         other_i8, o_mask = self._get_i8_values_and_mask(other)
         result = add_overflowsafe(self.asi8, np.asarray(other_i8, dtype="i8"))
@@ -1101,7 +1101,7 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
             )
 
         # defer to DatetimeArray.__add__
-        return other + self
+        return other + self  # pyrefly: ignore[no-any-return-implicit]
 
     @final
     def _sub_datetimelike_scalar(
@@ -1115,7 +1115,7 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
 
         if isna(other):
             # i.e. np.datetime64("NaT")
-            return self - NaT
+            return self - NaT  # pyrefly: ignore[no-any-return-implicit]
 
         ts = Timestamp(other)
 
@@ -1164,7 +1164,7 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
         i8vals = np.broadcast_to(other.ordinal, self.shape)
         dtype = PeriodDtype(other.freq)
         parr = PeriodArray(i8vals, dtype=dtype)
-        return parr + self
+        return parr + self  # pyrefly: ignore[no-any-return-implicit]
 
     def _add_offset(self, offset):
         raise AbstractMethodError(self)
@@ -1205,7 +1205,7 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
         self, other = cast(
             "DatetimeArray | TimedeltaArray", self
         )._ensure_matching_resos(other)
-        return self._add_timedeltalike(other)
+        return self._add_timedeltalike(other)  # pyrefly: ignore[bad-return]
 
     @final
     def _add_timedeltalike(self, other: Timedelta | TimedeltaArray) -> Self:
@@ -1309,7 +1309,7 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
             # Note: without this special case, we could annotate return type
             #  as ndarray[object]
             # If both 1D then broadcasting is unambiguous
-            return op(self, other[0])
+            return op(self, other[0])  # pyrefly: ignore[no-any-return-implicit]
 
         if self.shape != other.shape:
             raise ValueError("cannot add indices of unequal length")
@@ -1323,7 +1323,7 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
             )
 
         res_values = op(self.astype("O"), np.asarray(other))
-        return res_values
+        return res_values  # pyrefly: ignore[no-any-return-implicit]
 
     def _accumulate(self, name: str, *, skipna: bool = True, **kwargs) -> Self:
         if name not in {"cummin", "cummax"}:
@@ -1366,20 +1366,20 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
         # array-like others
         elif lib.is_np_dtype(other_dtype, "m"):
             # TimedeltaIndex, ndarray[timedelta64]
-            result = self._add_timedelta_arraylike(other)
+            result = self._add_timedelta_arraylike(other)  # pyrefly: ignore[bad-argument-type]
         elif is_object_dtype(other_dtype):
             # e.g. Array/Index of DateOffset objects
-            result = self._addsub_object_array(other, operator.add)
+            result = self._addsub_object_array(other, operator.add)  # pyrefly: ignore[bad-argument-type]
         elif lib.is_np_dtype(other_dtype, "M") or isinstance(
             other_dtype, DatetimeTZDtype
         ):
             # DatetimeIndex, ndarray[datetime64]
-            return self._add_datetime_arraylike(other)
+            return self._add_datetime_arraylike(other)  # pyrefly: ignore[bad-argument-type]
         elif is_integer_dtype(other_dtype):
             if not isinstance(self.dtype, PeriodDtype):
                 raise integer_op_not_supported(self)
             obj = cast("PeriodArray", self)
-            result = obj._addsub_int_array_or_scalar(other * obj.dtype._n, operator.add)
+            result = obj._addsub_int_array_or_scalar(other * obj.dtype._n, operator.add)  # pyrefly: ignore[bad-argument-type]
         elif other_dtype is not None and other_dtype.kind == "b":
             # GH#68452 is_integer_dtype is False for bool, so without this bool
             #  operands fall through to numpy, which reads True as a one-unit
@@ -1438,23 +1438,23 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
         # array-like others
         elif lib.is_np_dtype(other_dtype, "m"):
             # TimedeltaIndex, ndarray[timedelta64]
-            result = self._add_timedelta_arraylike(-other)
+            result = self._add_timedelta_arraylike(-other)  # pyrefly: ignore[unsupported-operation]
         elif is_object_dtype(other_dtype):
             # e.g. Array/Index of DateOffset objects
-            result = self._addsub_object_array(other, operator.sub)
+            result = self._addsub_object_array(other, operator.sub)  # pyrefly: ignore[bad-argument-type]
         elif lib.is_np_dtype(other_dtype, "M") or isinstance(
             other_dtype, DatetimeTZDtype
         ):
             # DatetimeIndex, ndarray[datetime64]
-            result = self._sub_datetime_arraylike(other)
+            result = self._sub_datetime_arraylike(other)  # pyrefly: ignore[bad-argument-type]
         elif isinstance(other_dtype, PeriodDtype):
             # PeriodIndex
-            result = self._sub_periodlike(other)
+            result = self._sub_periodlike(other)  # pyrefly: ignore[bad-argument-type]
         elif is_integer_dtype(other_dtype):
             if not isinstance(self.dtype, PeriodDtype):
                 raise integer_op_not_supported(self)
             obj = cast("PeriodArray", self)
-            result = obj._addsub_int_array_or_scalar(other * obj.dtype._n, operator.sub)
+            result = obj._addsub_int_array_or_scalar(other * obj.dtype._n, operator.sub)  # pyrefly: ignore[bad-argument-type]
         elif other_dtype is not None and other_dtype.kind == "b":
             # GH#68452, see __add__
             if isinstance(self.dtype, PeriodDtype):
@@ -1750,7 +1750,7 @@ class DatetimeLikeArrayMixin(OpsMixin, NDArrayBackedExtensionArray):
             libgroupby.group_quantile(
                 out[col],
                 values=col_vals,
-                mask=col_mask,
+                mask=col_mask,  # pyrefly: ignore[bad-argument-type]
                 sort_idx=sort_idx,
                 qs=qs,
                 interpolation=interpolation,
@@ -1852,7 +1852,7 @@ class DatelikeOps(DatetimeLikeArrayMixin):
         if using_string_dtype():
             from pandas import StringDtype
 
-            return pd_array(result, dtype=StringDtype(na_value=np.nan))  # type: ignore[return-value]
+            return pd_array(result, dtype=StringDtype(na_value=np.nan))  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
         return result.astype(object, copy=False)
 
 
@@ -1973,7 +1973,7 @@ class TimelikeOps(DatetimeLikeArrayMixin):
         """
         # error: Incompatible return value type (got "str", expected
         # "Literal['s', 'ms', 'us', 'ns']")  [return-value]
-        return dtype_to_unit(self.dtype)  # type: ignore[return-value,arg-type]
+        return dtype_to_unit(self.dtype)  # type: ignore[return-value,arg-type]  # pyrefly: ignore[bad-argument-type, bad-return]
 
     def as_unit(self, unit: TimeUnit, round_ok: bool = True) -> Self:
         """
@@ -2048,7 +2048,7 @@ class TimelikeOps(DatetimeLikeArrayMixin):
                 left, right = self._ensure_matching_resos(other)
             except (OutOfBoundsDatetime, OutOfBoundsTimedelta):
                 return False
-        return bool(array_equivalent(left._ndarray, right._ndarray, dtype_equal=True))
+        return bool(array_equivalent(left._ndarray, right._ndarray, dtype_equal=True))  # pyrefly: ignore[unnecessary-type-conversion]
 
     # TODO: annotate other as DatetimeArray | TimedeltaArray | Timestamp | Timedelta
     #  with the return type matching input type.  TypeVar?
@@ -2096,7 +2096,7 @@ class TimelikeOps(DatetimeLikeArrayMixin):
         result = result.view(self._ndarray.dtype)
         return self._simple_new(result, dtype=self.dtype)
 
-    def round(  # type: ignore[override]
+    def round(  # type: ignore[override]  # pyrefly: ignore[bad-override]
         self,
         freq,
         ambiguous: TimeAmbiguous = "raise",
@@ -2200,7 +2200,7 @@ class TimelikeOps(DatetimeLikeArrayMixin):
         DatetimeIndex(['2021-10-31 02:00:00+02:00'],
                       dtype='datetime64[us, Europe/Amsterdam]', freq=None)
         """
-        return self._round(freq, RoundTo.NEAREST_HALF_EVEN, ambiguous, nonexistent)
+        return self._round(freq, RoundTo.NEAREST_HALF_EVEN, ambiguous, nonexistent)  # pyrefly: ignore[bad-return]
 
     def floor(
         self,
@@ -2306,7 +2306,7 @@ class TimelikeOps(DatetimeLikeArrayMixin):
         DatetimeIndex(['2021-10-31 02:00:00+02:00'],
                       dtype='datetime64[us, Europe/Amsterdam]', freq=None)
         """
-        return self._round(freq, RoundTo.MINUS_INFTY, ambiguous, nonexistent)
+        return self._round(freq, RoundTo.MINUS_INFTY, ambiguous, nonexistent)  # pyrefly: ignore[bad-return]
 
     def ceil(
         self,
@@ -2412,7 +2412,7 @@ class TimelikeOps(DatetimeLikeArrayMixin):
         DatetimeIndex(['2021-10-31 02:00:00+02:00'],
                       dtype='datetime64[us, Europe/Amsterdam]', freq=None)
         """
-        return self._round(freq, RoundTo.PLUS_INFTY, ambiguous, nonexistent)
+        return self._round(freq, RoundTo.PLUS_INFTY, ambiguous, nonexistent)  # pyrefly: ignore[bad-return]
 
     # --------------------------------------------------------------
     # Reductions
@@ -2508,7 +2508,7 @@ class TimelikeOps(DatetimeLikeArrayMixin):
         # TODO: can we reuse is_date_array_normalized?  would need a skipna kwd
         #  (first attempt at this was less performant than this implementation)
         even_days = np.logical_and(consider_values, values_int % ppd != 0).sum() == 0
-        return even_days
+        return even_days  # pyrefly: ignore[no-any-return-explicit]
 
 
 # -------------------------------------------------------------------

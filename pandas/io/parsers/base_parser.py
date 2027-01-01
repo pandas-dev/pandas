@@ -215,7 +215,7 @@ class ParserBase:
             col_dict,
             # error: Argument "columns" to "DataFrame" has incompatible type
             # "Sequence[Hashable] | MultiIndex"; expected "... | None"
-            columns=columns,  # type: ignore[arg-type]
+            columns=columns,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             index=index,
             copy=False,
         )
@@ -296,7 +296,7 @@ class ParserBase:
         columns = list(zip(*(extract(r) for r in header), strict=True))
         names = columns.copy()
         for single_ic in sorted(ic):
-            names.insert(single_ic, single_ic)
+            names.insert(single_ic, single_ic)  # pyrefly: ignore[bad-argument-type]
 
         # Clean the column names (if we have an index_col).
         if ic:
@@ -490,7 +490,7 @@ class ParserBase:
         if self.usecols_dtype == "integer":
             # A set of integers will be converted to a list in
             # the correct order every single time.
-            usecols = sorted(self.usecols)
+            usecols = sorted(self.usecols)  # pyrefly: ignore[bad-argument-type]
         elif callable(self.usecols) or self.usecols_dtype not in ("empty", None):
             # The names attribute should have the correct columns
             # in the proper order for indexing with parse_dates.
@@ -506,7 +506,7 @@ class ParserBase:
             if not is_integer(x):
                 x = col_indices[names.index(x)]
 
-            return x
+            return x  # pyrefly: ignore[bad-return]
 
         if isinstance(self.parse_dates, list):
             validate_parse_dates_presence(self.parse_dates, names)
@@ -563,7 +563,7 @@ class ParserBase:
         if try_num_bool and is_object_dtype(values.dtype):
             # exclude e.g DatetimeIndex here
             try:
-                result, result_mask = lib.maybe_convert_numeric(
+                result, result_mask = lib.maybe_convert_numeric(  # pyrefly: ignore[no-matching-overload]
                     values,
                     na_values,
                     False,
@@ -603,7 +603,7 @@ class ParserBase:
             and try_num_bool
             and (len(result) == 0 or not isinstance(result[0], int))
         ):
-            result, bool_mask = libops.maybe_convert_bool(
+            result, bool_mask = libops.maybe_convert_bool(  # pyrefly: ignore[no-matching-overload]
                 np.asarray(values),
                 true_values=self.true_values,
                 false_values=self.false_values,
@@ -682,7 +682,7 @@ class ParserBase:
             )
             # error: Unsupported target for indexed assignment
             # ("Mapping[Hashable, ExtensionArray | ndarray[Any, Any]] | DataFrame")
-            data[colspec] = result  # type: ignore[index]
+            data[colspec] = result  # type: ignore[index]  # pyrefly: ignore[unsupported-operation]
 
         return data
 
@@ -862,7 +862,7 @@ def wrap_object_columns(
         return col_dict
     return {
         key: (
-            Series(values, index=index, dtype=requested[key], copy=False)
+            Series(values, index=index, dtype=requested[key], copy=False)  # pyrefly: ignore[bad-argument-type]
             if requested[key] is not None
             and pandas_dtype(requested[key]) in (np.str_, np.object_)
             # GH#57512 don't undo a parse_dates conversion

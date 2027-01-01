@@ -263,7 +263,7 @@ def asarray_tuplesafe(values: Iterable[Any], dtype: NpDtype | None = None) -> Ar
         # over each element
         # error: Argument 1 to "construct_1d_object_array_from_listlike"
         # has incompatible type "Iterable[Any]"; expected "Sized"
-        return construct_1d_object_array_from_listlike(values)  # type: ignore[arg-type]
+        return construct_1d_object_array_from_listlike(values)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
 
     if issubclass(result.dtype.type, str):
         result = np.asarray(values, dtype=object)
@@ -374,7 +374,7 @@ def is_full_slice(obj: object, line: int) -> bool:
 def get_callable_name(obj: object) -> str | None:
     # typical case has name
     if hasattr(obj, "__name__"):
-        return obj.__name__  # pyright: ignore[reportAttributeAccessIssue]
+        return obj.__name__  # pyrefly: ignore[no-any-return-implicit]
     # some objects don't; could recurse
     if isinstance(obj, partial):
         return get_callable_name(obj.func)
@@ -480,7 +480,7 @@ def random_state(
     elif isinstance(state, np.random.Generator):
         return state
     elif state is None:
-        return np.random  # type: ignore[return-value]
+        return np.random  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
     else:
         raise ValueError(
             "random_state must be an integer, array-like, a BitGenerator, Generator, "
@@ -536,7 +536,6 @@ def pipe[ObjT, **P, T](
     object : the return type of ``func``.
     """
     if isinstance(func, tuple):
-        # Assigning to func_ so pyright understands that it's a callable
         func_, target = func
         if target in kwargs:
             msg = f"{target} is both the pipe target and a keyword argument"
@@ -607,7 +606,7 @@ def temp_setattr(
         yield obj
     finally:
         if condition:
-            setattr(obj, attr, old_value)
+            setattr(obj, attr, old_value)  # pyrefly: ignore[unbound-name]
 
 
 def require_length_match(data: Any, index: Index) -> None:

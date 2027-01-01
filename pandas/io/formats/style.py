@@ -1909,11 +1909,11 @@ class Styler(StylerRenderer):
             j = self.columns.get_loc(cn)
             ser = attrs[cn]
             for rn, c in ser.items():
-                if not c or pd.isna(c):
+                if not c or pd.isna(c):  # pyrefly: ignore[invalid-argument]
                     continue
-                css_list = maybe_convert_css_to_tuples(c)
+                css_list = maybe_convert_css_to_tuples(c)  # pyrefly: ignore[bad-argument-type]
                 i = self.index.get_loc(rn)
-                self.ctx[(i, j)].extend(css_list)  # type: ignore[index]
+                self.ctx[(i, j)].extend(css_list)  # type: ignore[index]  # pyrefly: ignore[bad-index]
 
     def _update_ctx_header(self, attrs: DataFrame, axis: AxisInt) -> None:
         """
@@ -1934,13 +1934,13 @@ class Styler(StylerRenderer):
         for j in attrs.columns:
             ser = attrs[j]
             for i, c in ser.items():
-                if not c or pd.isna(c):
+                if not c or pd.isna(c):  # pyrefly: ignore[invalid-argument]
                     continue
-                css_list = maybe_convert_css_to_tuples(c)
+                css_list = maybe_convert_css_to_tuples(c)  # pyrefly: ignore[bad-argument-type]
                 if axis == 0:
-                    self.ctx_index[(i, j)].extend(css_list)
+                    self.ctx_index[(i, j)].extend(css_list)  # pyrefly: ignore[bad-index]
                 else:
-                    self.ctx_columns[(j, i)].extend(css_list)
+                    self.ctx_columns[(j, i)].extend(css_list)  # pyrefly: ignore[bad-index]
 
     def _copy(self, deepcopy: bool = False) -> Styler:
         """
@@ -2226,7 +2226,7 @@ class Styler(StylerRenderer):
         elif method == "map":
             result = data.map(func, **kwargs)
 
-        self._update_ctx_header(result, axis)
+        self._update_ctx_header(result, axis)  # pyrefly: ignore[unbound-name]
         return self
 
     def apply_index(
@@ -2985,15 +2985,11 @@ class Styler(StylerRenderer):
         elif isinstance(table_styles, dict):
             axis = self.data._get_axis_number(axis)
             obj = self.data.index if axis == 1 else self.data.columns
-            idf = (
-                f".{self.css['row']}"  # pyright: ignore[reportOptionalSubscript]
-                if axis == 1
-                else f".{self.css['col']}"  # pyright: ignore[reportOptionalSubscript]
-            )
+            idf = f".{self.css['row']}" if axis == 1 else f".{self.css['col']}"
 
             table_styles = [
                 {
-                    "selector": str(s["selector"]) + idf + str(idx),
+                    "selector": str(s["selector"]) + idf + str(idx),  # pyrefly: ignore[unnecessary-type-conversion]
                     "props": maybe_convert_css_to_tuples(s["props"]),
                 }
                 for key, styles in table_styles.items()
@@ -3369,7 +3365,7 @@ class Styler(StylerRenderer):
         .. figure:: ../../_static/style/bg_axNone_gmap.png
         """
         if subset is None and gmap is None:
-            subset = self._get_numeric_subset_default()
+            subset = self._get_numeric_subset_default()  # pyrefly: ignore[bad-assignment]
 
         self.apply(
             _background_gradient,
@@ -3518,7 +3514,7 @@ class Styler(StylerRenderer):
         .. figure:: ../../_static/style/tg_axNone_gmap.png
         """
         if subset is None and gmap is None:
-            subset = self._get_numeric_subset_default()
+            subset = self._get_numeric_subset_default()  # pyrefly: ignore[bad-assignment]
 
         return self.apply(
             _background_gradient,
@@ -3692,7 +3688,7 @@ class Styler(StylerRenderer):
             raise ValueError(f"`height` must be a value in [0, 100], got {height}")
 
         if subset is None:
-            subset = self._get_numeric_subset_default()
+            subset = self._get_numeric_subset_default()  # pyrefly: ignore[bad-assignment]
 
         self.apply(
             _bar,
@@ -4166,7 +4162,7 @@ class Styler(StylerRenderer):
         # mypy doesn't like dynamically-defined classes
         # error: Variable "cls" is not valid as a type
         # error: Invalid base class "cls"
-        class MyStyler(cls):  # type: ignore[valid-type,misc]
+        class MyStyler(cls):  # type: ignore[valid-type,misc]  # pyrefly: ignore[invalid-inheritance]
             env = jinja2.Environment(loader=loader)
             if html_table:
                 template_html_table = env.get_template(html_table)
@@ -4426,7 +4422,7 @@ def _background_gradient(
             x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4
             for x in rgba[:3]
         )
-        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b  # pyrefly: ignore[no-any-return-implicit]
 
     def css(rgba, text_only) -> str:
         if not text_only:
@@ -4485,7 +4481,7 @@ def _highlight_between(
         # Period, Timedelta, Interval[Any], datetime64, timedelta64, datetime,
         # Sequence[Any], ndarray[Any, Any], NDFrame]"; expected "Union
         # [SupportsDunderLE, SupportsDunderGE, SupportsDunderGT, SupportsDunderLT]"
-        ops[0](data, left)  # type: ignore[arg-type]
+        ops[0](data, left)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
         if left is not None
         else np.full(data.shape, True, dtype=bool)
     )
@@ -4496,7 +4492,7 @@ def _highlight_between(
         # Period, Timedelta, Interval[Any], datetime64, timedelta64, datetime,
         # Sequence[Any], ndarray[Any, Any], NDFrame]"; expected "Union
         # [SupportsDunderLE, SupportsDunderGE, SupportsDunderGT, SupportsDunderLT]"
-        ops[1](data, right)  # type: ignore[arg-type]
+        ops[1](data, right)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
         if right is not None
         else np.full(data.shape, True, dtype=bool)
     )

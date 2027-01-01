@@ -159,7 +159,7 @@ class CSVFormatter:
 
     @property
     def has_mi_columns(self) -> bool:
-        return bool(isinstance(self.obj.columns, ABCMultiIndex))
+        return bool(isinstance(self.obj.columns, ABCMultiIndex))  # pyrefly: ignore[unnecessary-type-conversion]
 
     def _initialize_columns(
         self, cols: Iterable[Hashable] | None
@@ -181,7 +181,7 @@ class CSVFormatter:
     def _initialize_chunksize(self, chunksize: int | None) -> int:
         if chunksize is None:
             return (_DEFAULT_CHUNKSIZE_CELLS // (len(self.cols) or 1)) or 1
-        return int(chunksize)
+        return int(chunksize)  # pyrefly: ignore[unnecessary-type-conversion]
 
     @property
     def _number_format(self) -> dict[str, Any]:
@@ -280,11 +280,11 @@ class CSVFormatter:
             # Note: self.encoding is irrelevant here
             # error: Argument "quoting" to "writer" has incompatible type "int";
             # expected "Literal[0, 1, 2, 3]"
-            self.writer = csvlib.writer(
+            self.writer = csvlib.writer(  # pyrefly: ignore[implicitly-defined-attribute]
                 handles.handle,
                 lineterminator=self.lineterminator,
                 delimiter=self.sep,
-                quoting=self.quoting,  # type: ignore[arg-type]
+                quoting=self.quoting,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
                 doublequote=self.doublequote,
                 escapechar=self.escapechar,
                 quotechar=self.quotechar,
@@ -324,7 +324,7 @@ class CSVFormatter:
         elif self.index and self._first_row_reads_as_index_line():
             # Otherwise skip the all-blank index line, unless read_csv would
             # then take the first data row for it (GH#21995).
-            yield [""] * len(col_line)
+            yield [""] * len(col_line)  # pyrefly: ignore[unbound-name]
 
     def _first_row_reads_as_index_line(self) -> bool:
         # Mirrors read_csv, which takes the line after a multi-row header as

@@ -33,7 +33,7 @@ if TYPE_CHECKING:
 
 class ArrowAccessor(metaclass=ABCMeta):
     @abstractmethod
-    def __init__(self, data, validation_msg: str) -> None:
+    def __init__(self, data, validation_msg: str) -> None:  # pyrefly: ignore[abstract-method-with-implementation]
         self._data = data
         self._validation_msg = validation_msg
         self._validate(data)
@@ -87,7 +87,7 @@ class ListAccessor(ArrowAccessor):
 
     def _is_valid_pyarrow_dtype(self, pyarrow_dtype) -> bool:
         return (
-            pa.types.is_list(pyarrow_dtype)
+            pa.types.is_list(pyarrow_dtype)  # pyrefly: ignore[no-any-return-implicit]
             or pa.types.is_fixed_size_list(pyarrow_dtype)
             or pa.types.is_large_list(pyarrow_dtype)
         )
@@ -249,8 +249,8 @@ class ListAccessor(ArrowAccessor):
         """
         from pandas import Series
 
-        counts = pa.compute.list_value_length(self._pa_array)
-        flattened = pa.compute.list_flatten(self._pa_array)
+        counts = pa.compute.list_value_length(self._pa_array)  # pyrefly: ignore[missing-attribute]
+        flattened = pa.compute.list_flatten(self._pa_array)  # pyrefly: ignore[missing-attribute]
         index = self._data.index.repeat(counts.fill_null(pa.scalar(0, counts.type)))
         return Series(
             flattened,
@@ -280,7 +280,7 @@ class StructAccessor(ArrowAccessor):
         )
 
     def _is_valid_pyarrow_dtype(self, pyarrow_dtype) -> bool:
-        return pa.types.is_struct(pyarrow_dtype)
+        return pa.types.is_struct(pyarrow_dtype)  # pyrefly: ignore[no-any-return-implicit]
 
     @property
     def dtypes(self) -> Series:
@@ -479,7 +479,7 @@ class StructAccessor(ArrowAccessor):
                     "name_or_index must be an int, str, bytes, "
                     "pyarrow.compute.Expression, or list of those"
                 )
-            return name
+            return name  # pyrefly: ignore[unbound-name]
 
         pa_arr = self._data.array._pa_array
         name = get_name(name_or_index, pa_arr)

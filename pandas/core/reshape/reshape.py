@@ -209,11 +209,11 @@ class _Unstacker:
         length, width = self.full_shape
         # For each entry, its position in the result raveled column by column, as
         # in a Block.
-        self._block_order = self.col_ids * length + self.row_ids
+        self._block_order = self.col_ids * length + self.row_ids  # pyrefly: ignore[implicitly-defined-attribute]
         # Its position in the result raveled row by row, the order of a reshape.
         result_order = self.row_ids * width + self.col_ids
         # Whether the entries are already in the order of the result.
-        self._is_presorted = bool((result_order[1:] > result_order[:-1]).all())
+        self._is_presorted = bool((result_order[1:] > result_order[:-1]).all())  # pyrefly: ignore[implicitly-defined-attribute]
 
         n = len(self.index)
         if not self._is_presorted:
@@ -223,7 +223,7 @@ class _Unstacker:
             filled[self._block_order] = True
             if np.count_nonzero(filled) < n:
                 raise ValueError("Index contains duplicate entries, cannot reshape")
-        self._has_missing = n < length * width
+        self._has_missing = n < length * width  # pyrefly: ignore[implicitly-defined-attribute]
 
     @cache_readonly
     def source_positions(self) -> npt.NDArray[np.intp]:
@@ -242,7 +242,7 @@ class _Unstacker:
         """Whether each column of the result has a missing cell."""
         if not self._has_missing:
             return np.zeros(self.full_shape[1], dtype=bool)
-        return (self.source_positions == -1).any(axis=1)
+        return (self.source_positions == -1).any(axis=1)  # pyrefly: ignore[no-any-return-explicit]
 
     @cache_readonly
     def _is_reshape_only(self) -> bool:
@@ -500,7 +500,7 @@ def stack(
         if isinstance(dtype, ExtensionDtype):
             arr = dtype.construct_array_type()
             new_values = arr._concat_same_type(
-                [col._values for _, col in frame.items()]
+                [col._values for _, col in frame.items()]  # pyrefly: ignore[bad-argument-type]
             )
             new_values = _reorder_for_extension_array_stack(new_values, N, K)
         else:
@@ -527,7 +527,7 @@ def stack_multiple(frame: DataFrame, level, dropna: bool = True, sort: bool = Tr
         for lev in level:
             # error: Incompatible types in assignment (expression has type
             # "Series | DataFrame", variable has type "DataFrame")
-            result = stack(result, lev, dropna=dropna, sort=sort)  # type: ignore[assignment]
+            result = stack(result, lev, dropna=dropna, sort=sort)  # type: ignore[assignment]  # pyrefly: ignore[bad-argument-type]
 
     # Otherwise, level numbers may change as each successive level is stacked
     elif all(isinstance(lev, int) for lev in level):
@@ -542,7 +542,7 @@ def stack_multiple(frame: DataFrame, level, dropna: bool = True, sort: bool = Tr
             lev = level.pop(0)
             # error: Incompatible types in assignment (expression has type
             # "Series | DataFrame", variable has type "DataFrame")
-            result = stack(result, lev, dropna=dropna, sort=sort)  # type: ignore[assignment]
+            result = stack(result, lev, dropna=dropna, sort=sort)  # type: ignore[assignment]  # pyrefly: ignore[bad-argument-type]
             # Decrement all level numbers greater than current, as these
             # have now shifted down by one
             level = [v if v <= lev else v - 1 for v in level]
@@ -559,7 +559,7 @@ def stack_multiple(frame: DataFrame, level, dropna: bool = True, sort: bool = Tr
 def _stack_multi_column_index(columns: MultiIndex) -> MultiIndex | Index:
     """Creates a MultiIndex from the first N-1 levels of this MultiIndex."""
     if len(columns.levels) <= 2:
-        return columns.levels[0]._rename(name=columns.names[0])
+        return columns.levels[0]._rename(name=columns.names[0])  # pyrefly: ignore[no-any-return-explicit]
 
     levs = (
         [lev[c] if c >= 0 else None for c in codes]
@@ -648,7 +648,7 @@ def _stack_multi_columns(
         # but if unsorted can get a boolean
         # indexer
         if not isinstance(loc, slice):
-            slice_len = len(loc)  # type: ignore[arg-type]  # pyright: ignore[reportArgumentType]
+            slice_len = len(loc)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
         else:
             slice_len = loc.stop - loc.start
 
@@ -712,7 +712,7 @@ def _stack_multi_columns(
     if dropna:
         result = result.dropna(axis=0, how="all")
 
-    return result
+    return result  # pyrefly: ignore[bad-return]
 
 
 def _reorder_for_extension_array_stack(

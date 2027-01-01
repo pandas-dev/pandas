@@ -122,7 +122,7 @@ def _calculate_deltas(
     unit = dtype_to_unit(times.dtype)
     unit = cast("TimeUnit", unit)
     if isinstance(times, ABCSeries):
-        times = times._values
+        times = times._values  # pyrefly: ignore[bad-assignment]
     _times = np.asarray(times.view(np.int64), dtype=np.float64)
     _halflife = float(Timedelta(halflife).as_unit(unit)._value)
     return np.diff(_times) / _halflife
@@ -343,7 +343,7 @@ class ExponentialMovingWindow(BaseWindow):
     ) -> None:
         super().__init__(
             obj=obj,
-            min_periods=1 if min_periods is None else max(int(min_periods), 1),
+            min_periods=1 if min_periods is None else max(int(min_periods), 1),  # pyrefly: ignore[unnecessary-type-conversion]
             on=None,
             center=False,
             closed=None,
@@ -398,7 +398,7 @@ class ExponentialMovingWindow(BaseWindow):
                 # expected "Optional[float]"
                 self.com,
                 self.span,
-                self.halflife,  # type: ignore[arg-type]
+                self.halflife,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
                 self.alpha,
             )
 
@@ -913,7 +913,7 @@ class ExponentialMovingWindow(BaseWindow):
                 end,
                 # error: Argument 4 to "ewmcov" has incompatible type
                 # "Optional[int]"; expected "int"
-                self.min_periods,  # type: ignore[arg-type]
+                self.min_periods,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
                 y_array,
                 self._com,
                 self.adjust,
@@ -923,7 +923,11 @@ class ExponentialMovingWindow(BaseWindow):
             return Series(result, index=x.index, name=x.name, copy=False)
 
         return self._apply_pairwise(
-            self._selected_obj, other, pairwise, cov_func, numeric_only
+            self._selected_obj,  # pyrefly: ignore[bad-argument-type]
+            other,
+            pairwise,
+            cov_func,
+            numeric_only,
         )
 
     @deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["self", "other"])
@@ -1023,7 +1027,11 @@ class ExponentialMovingWindow(BaseWindow):
             return Series(result, index=x.index, name=x.name, copy=False)
 
         return self._apply_pairwise(
-            self._selected_obj, other, pairwise, cov_func, numeric_only
+            self._selected_obj,  # pyrefly: ignore[bad-argument-type]
+            other,
+            pairwise,
+            cov_func,
+            numeric_only,
         )
 
 
@@ -1036,7 +1044,7 @@ class ExponentialMovingWindowGroupBy(BaseWindowGroupBy, ExponentialMovingWindow)
     _attributes = ExponentialMovingWindow._attributes + BaseWindowGroupBy._attributes
 
     def __init__(self, obj, *args, _grouper=None, **kwargs) -> None:
-        super().__init__(obj, *args, _grouper=_grouper, **kwargs)
+        super().__init__(obj, *args, _grouper=_grouper, **kwargs)  # pyrefly: ignore[bad-argument-type]
 
         if not obj.empty and self.times is not None:
             # sort the times and recalculate the deltas according to the groups
@@ -1133,7 +1141,7 @@ class OnlineExponentialMovingWindow(ExponentialMovingWindow):
     def var(self, bias: bool = False, numeric_only: bool = False):
         raise NotImplementedError("var is not implemented.")
 
-    def mean(self, *args, update=None, update_times=None, **kwargs):
+    def mean(self, *args, update=None, update_times=None, **kwargs):  # pyrefly: ignore[bad-override]
         """
         Calculate an online exponentially weighted mean.
 
@@ -1210,7 +1218,7 @@ class OnlineExponentialMovingWindow(ExponentialMovingWindow):
         result = self._mean.run_ewm(
             np_array if is_frame else np_array[:, np.newaxis],
             update_deltas,
-            self.min_periods,  # type: ignore[arg-type]
+            self.min_periods,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             ewma_func,
         )
         if not is_frame:

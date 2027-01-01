@@ -117,7 +117,7 @@ class SelectNSeries(SelectN[Series]):
             raise TypeError(f"Cannot use method '{method}' with dtype {dtype}")
 
         if n <= 0:
-            return self.obj[[]]
+            return self.obj[[]]  # pyrefly: ignore[no-any-return-implicit]
 
         # Save index and reset to default index to avoid performance impact
         # from when index contains duplicates
@@ -131,7 +131,7 @@ class SelectNSeries(SelectN[Series]):
             result = default_index.sort_values(ascending=ascending, kind="stable").head(
                 n
             )
-            result.index = original_index.take(result.index)  # type: ignore[arg-type]
+            result.index = original_index.take(result.index)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             return result
 
         # Fast method used in the general case
@@ -145,7 +145,7 @@ class SelectNSeries(SelectN[Series]):
         if needs_i8_conversion(arr.dtype):
             arr = arr.view("i8")
         elif isinstance(arr.dtype, BaseMaskedDtype):
-            arr = arr._data
+            arr = arr._data  # pyrefly: ignore[missing-attribute]
         elif is_numeric_dtype(arr.dtype):
             arr = np.asarray(arr)
         else:
@@ -158,7 +158,7 @@ class SelectNSeries(SelectN[Series]):
             arr = arr.view(np.uint8)
 
         if method == "nlargest":
-            arr = -arr
+            arr = -arr  # pyrefly: ignore[unsupported-operation]
             if is_integer_dtype(new_dtype):
                 # GH 21426: ensure reverse ordering at boundaries
                 arr -= 1
@@ -178,10 +178,10 @@ class SelectNSeries(SelectN[Series]):
         # here because kth_smallest will modify its input
         # avoid OOB access with kth_smallest_c when n <= 0
         if len(arr) > 0:
-            kth_val = libalgos.kth_smallest(arr.copy(order="C"), n - 1)
+            kth_val = libalgos.kth_smallest(arr.copy(order="C"), n - 1)  # pyrefly: ignore[bad-argument-type, unexpected-keyword]
         else:
             kth_val = np.nan
-        (ns,) = np.nonzero(arr <= kth_val)
+        (ns,) = np.nonzero(arr <= kth_val)  # pyrefly: ignore[no-matching-overload, unsupported-operation]
         inds = ns[arr[ns].argsort(kind="stable")]
 
         if self.keep != "all":
@@ -198,7 +198,7 @@ class SelectNSeries(SelectN[Series]):
 
         result = concat([dropped.iloc[inds], nan_index]).iloc[:findex]
         result.index = original_index.take(result.index)
-        return result
+        return result  # pyrefly: ignore[no-any-return-implicit]
 
 
 class SelectNFrame(SelectN[DataFrame]):
@@ -300,7 +300,7 @@ class SelectNFrame(SelectN[DataFrame]):
         frame = frame.take(indexer)
 
         # Restore the index on frame
-        frame.index = original_index.take(indexer)  # type: ignore[arg-type]
+        frame.index = original_index.take(indexer)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
 
         # If there is only one column, the frame is already sorted.
         if len(columns) == 1:

@@ -224,13 +224,12 @@ This module will ultimately house types for repeatedly used concepts like "path-
 Validating type hints
 ~~~~~~~~~~~~~~~~~~~~~
 
-pandas uses `mypy <http://mypy-lang.org>`_ and `pyright <https://github.com/microsoft/pyright>`_ to statically analyze the code base and type hints. After making any change you can ensure your type hints are consistent by running
+pandas uses `mypy <http://mypy-lang.org>`_ and `pyrefly <https://github.com/pyrefly-org/pyrefly>`_ to statically analyze the code base and type hints. After making any change you can ensure your type hints are consistent by running
 
 .. code-block:: shell
 
     pre-commit run --hook-stage manual --all-files mypy
-    pre-commit run --hook-stage manual --all-files pyright
-    pre-commit run --hook-stage manual --all-files pyright_reportGeneralTypeIssues
+    pre-commit run --hook-stage manual --all-files pyrefly
     # the following might fail if the installed pandas version does not correspond to your local git version
     pre-commit run --hook-stage manual --all-files stubtest
 

@@ -650,7 +650,7 @@ class Holiday:
         filter_end_date = end_date
 
         if self.year is not None:
-            dt = Timestamp(datetime(self.year, self.month, self.day))
+            dt = Timestamp(datetime(self.year, self.month, self.day))  # pyrefly: ignore[bad-argument-type]
             dti = DatetimeIndex([dt])
             if return_name:
                 return Series(self.name, index=dti)
@@ -683,7 +683,7 @@ class Holiday:
             holiday_dates = holiday_dates.difference(self.exclude_dates)
         if return_name:
             return Series(self.name, index=holiday_dates)
-        return holiday_dates
+        return holiday_dates  # pyrefly: ignore[no-any-return-explicit]
 
     def _reference_dates(
         self, start_date: Timestamp, end_date: Timestamp
@@ -704,11 +704,11 @@ class Holiday:
 
         year_offset = DateOffset(years=1)
         reference_start_date = Timestamp(
-            datetime(start_date.year - 1, self.month, self.day)
+            datetime(start_date.year - 1, self.month, self.day)  # pyrefly: ignore[bad-argument-type]
         )
 
         reference_end_date = Timestamp(
-            datetime(end_date.year + 1, self.month, self.day)
+            datetime(end_date.year + 1, self.month, self.day)  # pyrefly: ignore[bad-argument-type]
         )
         # Don't process unnecessary holidays
         dates = date_range(
@@ -737,7 +737,7 @@ class Holiday:
             return dates.copy()
 
         if self.observance is not None:
-            return dates.map(lambda d: self.observance(d))  # type: ignore[return-value, misc]  # pyright: ignore[reportOptionalCall]
+            return dates.map(lambda d: self.observance(d))  # type: ignore[return-value, misc]  # pyrefly: ignore[bad-return]
 
         if self.offset is not None:
             if not isinstance(self.offset, list):
@@ -1012,9 +1012,9 @@ class AbstractHolidayCalendar(metaclass=HolidayCalendarMetaClass):
         holidays = holidays[start:end]
 
         if return_name:
-            return holidays
+            return holidays  # pyrefly: ignore[no-any-return-implicit]
         else:
-            return holidays.index
+            return holidays.index  # pyrefly: ignore[no-any-return-implicit]
 
     @staticmethod
     def merge_class(base, other):
@@ -1260,7 +1260,7 @@ def HolidayCalendarFactory(name: str, base, other, base_class=AbstractHolidayCal
     ['Labor Day', 'Memorial Day']
     """
     rules = AbstractHolidayCalendar.merge_class(base, other)
-    calendar_class = type(name, (base_class,), {"rules": rules, "name": name})
+    calendar_class = type(name, (base_class,), {"rules": rules, "name": name})  # pyrefly: ignore[unsupported-dynamic-base]
     return calendar_class
 
 

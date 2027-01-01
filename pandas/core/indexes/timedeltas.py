@@ -176,7 +176,7 @@ class TimedeltaIndex(DatetimeTimedeltaMixin):
     def _engine_type(self) -> type[libindex.TimedeltaEngine]:
         return libindex.TimedeltaEngine
 
-    _data: TimedeltaArray
+    _data: TimedeltaArray  # pyrefly: ignore[bad-override-mutable-attribute, uninitialized-instance-variable]
 
     # Use base class method instead of DatetimeTimedeltaMixin._get_string_slice
     _get_string_slice = Index._get_string_slice
@@ -226,7 +226,7 @@ class TimedeltaIndex(DatetimeTimedeltaMixin):
     # error: Signature of "round" incompatible with supertype "Index"
     # TimedeltaIndex.round rounds to a freq like Index.floor/ceil, unlike
     # Index.round which rounds numeric values to a number of decimals.
-    def round(  # type: ignore[override]
+    def round(  # type: ignore[override]  # pyrefly: ignore[bad-override]
         self,
         freq,
         ambiguous: TimeAmbiguous = "raise",
@@ -557,7 +557,7 @@ class TimedeltaIndex(DatetimeTimedeltaMixin):
         """
         return self._data.to_pytimedelta()
 
-    def sum(  # type: ignore[override]
+    def sum(  # type: ignore[override]  # pyrefly: ignore[bad-override]
         self,
         *,
         axis: AxisInt | None = None,
@@ -604,7 +604,7 @@ class TimedeltaIndex(DatetimeTimedeltaMixin):
         >>> tdelta_idx.sum()
         Timedelta('6 days 00:00:00')
         """
-        return self._data.sum(
+        return self._data.sum(  # pyrefly: ignore[no-any-return-explicit]
             axis=axis,
             dtype=dtype,
             out=out,
@@ -614,7 +614,7 @@ class TimedeltaIndex(DatetimeTimedeltaMixin):
             min_count=min_count,
         )
 
-    def std(  # type: ignore[override]
+    def std(  # type: ignore[override]  # pyrefly: ignore[bad-override]
         self,
         *,
         axis: AxisInt | None = None,
@@ -661,7 +661,7 @@ class TimedeltaIndex(DatetimeTimedeltaMixin):
         >>> tdelta_idx.std()
         Timedelta('1 days 00:00:00')
         """
-        return self._data.std(
+        return self._data.std(  # pyrefly: ignore[no-any-return-explicit]
             axis=axis, dtype=dtype, out=out, ddof=ddof, keepdims=keepdims, skipna=skipna
         )
 
@@ -704,12 +704,12 @@ class TimedeltaIndex(DatetimeTimedeltaMixin):
         >>> tdelta_idx.median()
         Timedelta('2 days 00:00:00')
         """
-        return self._data.median(axis=axis, skipna=skipna, **kwargs)
+        return self._data.median(axis=axis, skipna=skipna, **kwargs)  # pyrefly: ignore[no-any-return-explicit]
 
     # -------------------------------------------------------------------
     # Constructors
 
-    def __new__(
+    def __new__(  # pyrefly: ignore[missing-super-call]
         cls,
         data,
         freq=lib.no_default,
@@ -809,7 +809,7 @@ class TimedeltaIndex(DatetimeTimedeltaMixin):
             new_freq = self._get_rsub_datetime_result_freq(other)
 
         if new_freq is not None:
-            result._freq = new_freq
+            result._freq = new_freq  # pyrefly: ignore[missing-attribute]
         return result
 
     def _get_arith_result_freq(
@@ -828,7 +828,7 @@ class TimedeltaIndex(DatetimeTimedeltaMixin):
                 return None
             # error: No overload variant of "__mul__" of "BaseOffset"
             # matches argument type "object"
-            new_freq = freq * other  # type: ignore[operator]
+            new_freq = freq * other  # type: ignore[operator]  # pyrefly: ignore[unsupported-operation]
             if new_freq.n == 0:
                 # GH#51575 Better to have no freq than an incorrect one
                 return None
@@ -838,12 +838,12 @@ class TimedeltaIndex(DatetimeTimedeltaMixin):
             # Note: freq gets division, not floor-division, even if op
             #  is floordiv.
             if isinstance(freq, Day):
-                if freq.n % other == 0:  # type: ignore[operator]
-                    new_freq = Day(freq.n // other)  # type: ignore[operator]
+                if freq.n % other == 0:  # type: ignore[operator]  # pyrefly: ignore[unsupported-operation]
+                    new_freq = Day(freq.n // other)  # type: ignore[operator]  # pyrefly: ignore[unsupported-operation]
                 else:
-                    new_freq = to_offset(Timedelta(days=freq.n)) / other  # type: ignore[operator]
+                    new_freq = to_offset(Timedelta(days=freq.n)) / other  # type: ignore[operator]  # pyrefly: ignore[unsupported-operation]
             else:
-                new_freq = freq / other  # type: ignore[operator]
+                new_freq = freq / other  # type: ignore[operator]  # pyrefly: ignore[unsupported-operation]
             if new_freq.nanos == 0 and freq.nanos != 0:
                 # e.g. if self.freq is Nano(1) then dividing by 2
                 #  rounds down to zero
@@ -853,7 +853,7 @@ class TimedeltaIndex(DatetimeTimedeltaMixin):
         if op is rsub:
             # scalar_timedelta - TDI: the array uses (-self) + other,
             # losing freq in negation. Result freq is -self.freq.
-            return -freq  # type: ignore[return-value]
+            return -freq  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
 
         return None
 
@@ -873,9 +873,9 @@ class TimedeltaIndex(DatetimeTimedeltaMixin):
         if isinstance(other, Timestamp):
             tz = other.tz
         else:
-            tz = Timestamp(other).tz  # type: ignore[call-overload]
+            tz = Timestamp(other).tz  # type: ignore[call-overload]  # pyrefly: ignore[no-matching-overload]
         if tz is None or timezones.is_utc(tz):
-            return -freq  # type: ignore[return-value]
+            return -freq  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
         return None
 
     # -------------------------------------------------------------------
@@ -902,7 +902,7 @@ class TimedeltaIndex(DatetimeTimedeltaMixin):
     # "_parse_with_reso" incompatible with return type
     # "tuple[datetime, Resolution]" in supertype
     # "pandas.core.indexes.datetimelike.DatetimeIndexOpsMixin"
-    def _parse_with_reso(self, label: str) -> tuple[Timedelta | NaTType, Resolution]:  # type: ignore[override]
+    def _parse_with_reso(self, label: str) -> tuple[Timedelta | NaTType, Resolution]:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         # Resolution comes from the string text (GH#33603), not the value's
         # components: "720s" resolves to "s", not "min" (even though
         # 720s == 12 minutes). The parser reports both in a single pass.
@@ -1080,27 +1080,27 @@ def timedelta_range(
         if start is not None and end is not None:
             start = Timedelta(start)
             end = Timedelta(end)
-            start = cast("Timedelta", start)
-            end = cast("Timedelta", end)
+            start = cast("Timedelta", start)  # pyrefly: ignore[redundant-cast]
+            end = cast("Timedelta", end)  # pyrefly: ignore[redundant-cast]
             if abbrev_to_npy_unit(start.unit) > abbrev_to_npy_unit(end.unit):
-                unit = cast("TimeUnit", start.unit)
+                unit = cast("TimeUnit", start.unit)  # pyrefly: ignore[redundant-cast]
             else:
-                unit = cast("TimeUnit", end.unit)
+                unit = cast("TimeUnit", end.unit)  # pyrefly: ignore[redundant-cast]
         elif start is not None:
             start = Timedelta(start)
-            start = cast("Timedelta", start)
-            unit = cast("TimeUnit", start.unit)
+            start = cast("Timedelta", start)  # pyrefly: ignore[redundant-cast]
+            unit = cast("TimeUnit", start.unit)  # pyrefly: ignore[redundant-cast]
         else:
             end = Timedelta(end)
-            end = cast("Timedelta", end)
-            unit = cast("TimeUnit", end.unit)
+            end = cast("Timedelta", end)  # pyrefly: ignore[redundant-cast]
+            unit = cast("TimeUnit", end.unit)  # pyrefly: ignore[redundant-cast]
 
         # Last we need to watch out for cases where the 'freq' implies a higher
         #  unit than either start or end
         if freq is not None:
             freq = cast("Tick | Day", freq)
             creso = abbrev_to_npy_unit(unit)
-            if freq._creso > creso:  # pyright: ignore[reportAttributeAccessIssue]
+            if freq._creso > creso:  # pyrefly: ignore[missing-attribute]
                 unit = cast("TimeUnit", freq.base.freqstr)
 
     tdarr = TimedeltaArray._generate_range(

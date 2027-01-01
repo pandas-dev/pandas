@@ -263,7 +263,7 @@ def frame_apply(
     kwargs=None,
 ) -> FrameApply:
     """construct and return a row or column based frame apply object"""
-    relabeling, func, columns, _ = reconstruct_func(func, **kwargs)
+    relabeling, func, columns, _ = reconstruct_func(func, **kwargs)  # pyrefly: ignore[bad-unpacking]
     if relabeling:
         # kwargs held the named aggregation spec, now consumed into func
         kwargs = {}
@@ -279,7 +279,7 @@ def frame_apply(
             )
         klass = FrameColumnApply
 
-    return klass(
+    return klass(  # pyrefly: ignore[unbound-name]
         obj,
         func,
         raw=raw,
@@ -293,7 +293,7 @@ def frame_apply(
 
 
 class Apply(metaclass=abc.ABCMeta):
-    axis: AxisInt
+    axis: AxisInt  # pyrefly: ignore[uninitialized-instance-variable]
 
     def __init__(
         self,
@@ -470,13 +470,13 @@ class Apply(metaclass=abc.ABCMeta):
         kwargs = self.kwargs
 
         if isinstance(func, str):
-            return self._apply_str(obj, func, *args, **kwargs)
+            return self._apply_str(obj, func, *args, **kwargs)  # pyrefly: ignore[no-any-return-implicit]
 
         # Two possible ways to use a UDF - apply or call directly
         try:
             return obj.apply(func, args=args, **kwargs)
         except Exception:
-            return func(obj, *args, **kwargs)
+            return func(obj, *args, **kwargs)  # pyrefly: ignore[no-any-return-implicit]
 
     def agg_list_like(self) -> DataFrame | Series:
         """
@@ -529,7 +529,7 @@ class Apply(metaclass=abc.ABCMeta):
                 colg = obj._gotitem(selected_obj.name, ndim=1, subset=selected_obj)
                 args = (
                     [self.axis, *self.args]
-                    if include_axis(op_name, colg)
+                    if include_axis(op_name, colg)  # pyrefly: ignore[bad-argument-type]
                     else self.args
                 )
                 new_res = getattr(colg, op_name)(a, *args, **kwargs)
@@ -545,7 +545,7 @@ class Apply(metaclass=abc.ABCMeta):
                 colg = obj._gotitem(col, ndim=1, subset=selected_obj.iloc[:, index])
                 args = (
                     [self.axis, *self.args]
-                    if include_axis(op_name, colg)
+                    if include_axis(op_name, colg)  # pyrefly: ignore[bad-argument-type]
                     else self.args
                 )
                 new_res = getattr(colg, op_name)(func, *args, **kwargs)
@@ -553,7 +553,7 @@ class Apply(metaclass=abc.ABCMeta):
                 indices.append(index)
             # error: Incompatible types in assignment (expression has type "Any |
             # Index", variable has type "list[Any | Callable[..., Any] | str]")
-            keys = selected_obj.columns.take(indices)  # type: ignore[assignment]
+            keys = selected_obj.columns.take(indices)  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
 
         return keys, results
 
@@ -585,7 +585,7 @@ class Apply(metaclass=abc.ABCMeta):
                 columns = MultiIndex.from_arrays(
                     [*arrays, Index([])], names=[*cols.names, None]
                 )
-                return selected._constructor(index=index, columns=columns)
+                return selected._constructor(index=index, columns=columns)  # pyrefly: ignore[unexpected-keyword]
 
         try:
             return concat(results, keys=keys, axis=1, sort=False)
@@ -823,7 +823,7 @@ class Apply(metaclass=abc.ABCMeta):
                 obj, (SeriesGroupBy, DataFrameGroupBy)
             ):
                 self.kwargs["axis"] = self.axis
-        return self._apply_str(obj, func, *self.args, **self.kwargs)
+        return self._apply_str(obj, func, *self.args, **self.kwargs)  # pyrefly: ignore[no-any-return-implicit]
 
     def apply_list_or_dict_like(self) -> DataFrame | Series:
         """
@@ -842,7 +842,7 @@ class Apply(metaclass=abc.ABCMeta):
             )
 
         if self.axis == 1 and isinstance(self.obj, ABCDataFrame):
-            return self.obj.T.apply(self.func, 0, args=self.args, **self.kwargs).T
+            return self.obj.T.apply(self.func, 0, args=self.args, **self.kwargs).T  # pyrefly: ignore[no-any-return-implicit]
 
         func = self.func
         kwargs = self.kwargs
@@ -930,13 +930,13 @@ class Apply(metaclass=abc.ABCMeta):
             raise AttributeError(msg)
 
 
-class NDFrameApply(Apply):
+class NDFrameApply(Apply):  # pyrefly: ignore[implicit-abstract-class]
     """
     Methods shared by FrameApply and SeriesApply but
     not GroupByApply or ResamplerWindowApply
     """
 
-    obj: DataFrame | Series
+    obj: DataFrame | Series  # pyrefly: ignore[bad-override-mutable-attribute, uninitialized-instance-variable]
 
     @property
     def index(self) -> Index:
@@ -999,8 +999,8 @@ class NDFrameApply(Apply):
         return result
 
 
-class FrameApply(NDFrameApply):
-    obj: DataFrame
+class FrameApply(NDFrameApply):  # pyrefly: ignore[implicit-abstract-class]
+    obj: DataFrame  # pyrefly: ignore[bad-override-mutable-attribute, uninitialized-instance-variable]
 
     def __init__(
         self,
@@ -1307,7 +1307,7 @@ class FrameApply(NDFrameApply):
 
         if engine == "numba":
             args, kwargs = prepare_function_arguments(
-                self.func,  # type: ignore[arg-type]
+                self.func,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
                 self.args,
                 self.kwargs,
                 num_required_args=1,
@@ -1317,7 +1317,7 @@ class FrameApply(NDFrameApply):
             # [..., Any] | str] | dict[Hashable,Callable[..., Any] | str |
             # list[Callable[..., Any] | str]]"; expected "Hashable"
             nb_looper = generate_apply_looper(
-                self.func,  # type: ignore[arg-type]
+                self.func,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
                 **get_jit_arguments(engine_kwargs),
             )
             result = nb_looper(self.values, self.axis, *args)
@@ -1388,7 +1388,7 @@ class FrameApply(NDFrameApply):
             results, res_index = self.apply_series_numba()
 
         # wrap results
-        return self.wrap_results(results, res_index)
+        return self.wrap_results(results, res_index)  # pyrefly: ignore[bad-argument-type]
 
     def apply_series_generator(self) -> tuple[ResType, Index]:
         assert callable(self.func)
@@ -1517,7 +1517,7 @@ class FrameRowApply(FrameApply):
 
         # Currently the parallel argument doesn't get passed through here
         # (it's disabled) since the dicts in numba aren't thread-safe.
-        @numba.jit(nogil=nogil, parallel=parallel)
+        @numba.jit(nogil=nogil, parallel=parallel)  # pyrefly: ignore[untyped-function-decorator]
         def numba_func(values, col_names, df_index, *args):
             results = {}
             for j in range(values.shape[1]):
@@ -1528,9 +1528,9 @@ class FrameRowApply(FrameApply):
                 results[j] = jitted_udf(ser, *args)
             return results
 
-        return numba_func
+        return numba_func  # pyrefly: ignore[no-any-return-explicit]
 
-    def apply_with_numba(self) -> dict[int, Any]:
+    def apply_with_numba(self) -> dict[int, Any]:  # pyrefly: ignore[bad-override]
         func = cast("Callable[..., Any]", self.func)
         args, kwargs = prepare_function_arguments(
             func, self.args, self.kwargs, num_required_args=1
@@ -1715,7 +1715,7 @@ class FrameColumnApply(FrameApply):
 
         jitted_udf = numba.extending.register_jitable(func)
 
-        @numba.jit(nogil=nogil, parallel=parallel)
+        @numba.jit(nogil=nogil, parallel=parallel)  # pyrefly: ignore[untyped-function-decorator]
         def numba_func(values, col_names_index, index, *args):
             results = {}
             # Currently the parallel argument doesn't get passed through here
@@ -1732,9 +1732,9 @@ class FrameColumnApply(FrameApply):
 
             return results
 
-        return numba_func
+        return numba_func  # pyrefly: ignore[no-any-return-explicit]
 
-    def apply_with_numba(self) -> dict[int, Any]:
+    def apply_with_numba(self) -> dict[int, Any]:  # pyrefly: ignore[bad-override]
         func = cast("Callable[..., Any]", self.func)
         args, kwargs = prepare_function_arguments(
             func, self.args, self.kwargs, num_required_args=1
@@ -1799,9 +1799,9 @@ class FrameColumnApply(FrameApply):
 
 
 class SeriesApply(NDFrameApply):
-    obj: Series
+    obj: Series  # pyrefly: ignore[bad-override-mutable-attribute, uninitialized-instance-variable]
     axis: AxisInt = 0
-    by_row: Literal[False, "compat", "_compat"]  # only relevant for apply()
+    by_row: Literal[False, "compat", "_compat"]  # only relevant for apply()  # pyrefly: ignore[uninitialized-instance-variable]
 
     def __init__(
         self,
@@ -1887,9 +1887,9 @@ class SeriesApply(NDFrameApply):
 
         if isinstance(func, np.ufunc):
             with np.errstate(all="ignore"):
-                return func(obj, *self.args, **self.kwargs)
+                return func(obj, *self.args, **self.kwargs)  # pyrefly: ignore[no-any-return-explicit]
         elif not self.by_row:
-            return func(obj, *self.args, **self.kwargs)
+            return func(obj, *self.args, **self.kwargs)  # pyrefly: ignore[no-any-return-explicit]
 
         if self.args or self.kwargs:
             # _map_values does not support args/kwargs
@@ -1911,7 +1911,7 @@ class SeriesApply(NDFrameApply):
 
 
 class GroupByApply(Apply):
-    obj: GroupBy[Any] | Resampler | BaseWindow
+    obj: GroupBy[Any] | Resampler | BaseWindow  # pyrefly: ignore[bad-override-mutable-attribute, uninitialized-instance-variable]
 
     def __init__(
         self,
@@ -1965,7 +1965,7 @@ class GroupByApply(Apply):
         with com.temp_setattr(
             obj, "as_index", True, condition=hasattr(obj, "as_index")
         ):
-            keys, results = self.compute_list_like(op_name, selected_obj, kwargs)
+            keys, results = self.compute_list_like(op_name, selected_obj, kwargs)  # pyrefly: ignore[bad-argument-type]
         result = self.wrap_results_list_like(keys, results)
         return result
 
@@ -1990,15 +1990,18 @@ class GroupByApply(Apply):
             obj, "as_index", True, condition=hasattr(obj, "as_index")
         ):
             result_index, result_data = self.compute_dict_like(
-                op_name, selected_obj, selection, kwargs
+                op_name,
+                selected_obj,  # pyrefly: ignore[bad-argument-type]
+                selection,
+                kwargs,
             )
-        result = self.wrap_results_dict_like(selected_obj, result_index, result_data)
+        result = self.wrap_results_dict_like(selected_obj, result_index, result_data)  # pyrefly: ignore[bad-argument-type]
         return result
 
 
 class ResamplerWindowApply(GroupByApply):
     axis: AxisInt = 0
-    obj: Resampler | BaseWindow
+    obj: Resampler | BaseWindow  # pyrefly: ignore[bad-override-mutable-attribute, uninitialized-instance-variable]
 
     def __init__(
         self,
@@ -2130,7 +2133,7 @@ def reconstruct_func(
                 column = val.column
                 aggfunc = val.aggfunc
                 if val.args or val.kwargs:
-                    aggfunc = lambda x, func=aggfunc, a=val.args, kw=val.kwargs: func(
+                    aggfunc = lambda x, func=aggfunc, a=val.args, kw=val.kwargs: func(  # pyrefly: ignore[not-callable]
                         x, *a, **kw
                     )
             else:
@@ -2154,7 +2157,7 @@ def reconstruct_func(
             converted_kwargs[key] = column, aggfunc
 
         if normalization_needed:
-            func, columns, order = normalize_keyword_aggregation(  # type: ignore[assignment]
+            func, columns, order = normalize_keyword_aggregation(  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
                 converted_kwargs
             )
         else:
@@ -2255,7 +2258,7 @@ def normalize_keyword_aggregation(
     uniquified_aggspec = _make_unique_kwarg_list(aggspec_order)
 
     # get the new index of columns by comparison
-    col_idx_order = Index(uniquified_aggspec).get_indexer(uniquified_order)  # type: ignore[arg-type]
+    col_idx_order = Index(uniquified_aggspec).get_indexer(uniquified_order)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
     return aggspec, columns, col_idx_order
 
 
@@ -2357,7 +2360,7 @@ def relabel_result(
         # it based on the whole user-provided names.
         if not s.empty:
             s.index = reordered_indexes[idx : idx + len(fun)]
-        reordered_result_in_dict[col] = s.reindex(columns)
+        reordered_result_in_dict[col] = s.reindex(columns)  # pyrefly: ignore[unsupported-operation]
         idx = idx + len(fun)
     return reordered_result_in_dict
 
@@ -2376,10 +2379,10 @@ def reconstruct_and_relabel_result(result, func, **kwargs) -> DataFrame | Series
         assert columns is not None
         assert order is not None
 
-        result_in_dict = relabel_result(result, func, columns, order)
+        result_in_dict = relabel_result(result, func, columns, order)  # pyrefly: ignore[bad-argument-type]
         result = DataFrame(result_in_dict, index=columns)
 
-    return result
+    return result  # pyrefly: ignore[no-any-return-implicit]
 
 
 # TODO: Can't use, because mypy doesn't like us setting __name__
@@ -2416,7 +2419,7 @@ def _managle_lambda_list(aggfuncs: Sequence[Any]) -> Sequence[Any]:
         if com.get_callable_name(aggfunc) == "<lambda>":
             aggfunc = partial(aggfunc)
             # error: "partial[Any]" has no attribute "__name__"; maybe "__new__"?
-            aggfunc.__name__ = f"<lambda_{i}>"  # type: ignore[attr-defined]
+            aggfunc.__name__ = f"<lambda_{i}>"  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
             i += 1
         mangled_aggfuncs.append(aggfunc)
 

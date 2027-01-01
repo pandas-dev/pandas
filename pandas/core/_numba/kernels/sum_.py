@@ -132,15 +132,15 @@ def sliding_sum(
                     nobs,
                     sum_x,
                     compensation_add,
-                    num_consecutive_same_value,
-                    prev_value,
+                    num_consecutive_same_value,  # pyrefly: ignore[unbound-name]
+                    prev_value,  # pyrefly: ignore[unbound-name]
                 )
 
         if nobs == 0 == min_periods:
             result: object = 0
         elif nobs >= min_periods:
-            if num_consecutive_same_value >= nobs:
-                result = prev_value * nobs
+            if num_consecutive_same_value >= nobs:  # pyrefly: ignore[unbound-name]
+                result = prev_value * nobs  # pyrefly: ignore[unbound-name]
             else:
                 result = sum_x
         else:

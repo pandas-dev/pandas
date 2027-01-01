@@ -319,11 +319,11 @@ class XportReader(SASReader):
         file_info = _split_line(line2, fif)
         if file_info["prefix"] != "SAS     SAS     SASLIB":
             raise ValueError("Header record has invalid prefix.")
-        file_info["created"] = _parse_date(file_info["created"])
-        self.file_info = file_info
+        file_info["created"] = _parse_date(file_info["created"])  # pyrefly: ignore[unsupported-operation]
+        self.file_info = file_info  # pyrefly: ignore[implicitly-defined-attribute]
 
         line3 = self._get_row()
-        file_info["modified"] = _parse_date(line3[:16])
+        file_info["modified"] = _parse_date(line3[:16])  # pyrefly: ignore[unsupported-operation]
 
         # read member header
         header1 = self._get_row()
@@ -348,9 +348,9 @@ class XportReader(SASReader):
         member_info = _split_line(self._get_row(), mem)
         mem = [["modified", 16], ["_", 16], ["label", 40], ["type", 8]]
         member_info.update(_split_line(self._get_row(), mem))
-        member_info["modified"] = _parse_date(member_info["modified"])
-        member_info["created"] = _parse_date(member_info["created"])
-        self.member_info = member_info
+        member_info["modified"] = _parse_date(member_info["modified"])  # pyrefly: ignore[unsupported-operation]
+        member_info["created"] = _parse_date(member_info["created"])  # pyrefly: ignore[unsupported-operation]
+        self.member_info = member_info  # pyrefly: ignore[implicitly-defined-attribute]
 
         # read field names
         types = {1: "numeric", 2: "char"}
@@ -395,11 +395,11 @@ class XportReader(SASReader):
         if not header == _correct_obs_header:
             raise ValueError("Observation header not found.")
 
-        self.fields = fields
-        self.columns = [x["name"].decode() for x in self.fields]
+        self.fields = fields  # pyrefly: ignore[implicitly-defined-attribute]
+        self.columns = [x["name"].decode() for x in self.fields]  # pyrefly: ignore[implicitly-defined-attribute]
         positions = self._column_positions(self._columns, self.columns, self._index)
-        self._used_columns = sorted(positions)
-        self._output_columns = [self.columns[j] for j in positions]
+        self._used_columns = sorted(positions)  # pyrefly: ignore[implicitly-defined-attribute]
+        self._output_columns = [self.columns[j] for j in positions]  # pyrefly: ignore[implicitly-defined-attribute]
         if not self._encoding_specified and any(
             fields[j]["ntype"] == "char" for j in self._used_columns
         ):
@@ -413,15 +413,15 @@ class XportReader(SASReader):
                 Pandas4Warning,
                 stacklevel=find_stack_level(),
             )
-        self.record_length = obs_length
-        self.record_start = self.filepath_or_buffer.tell()
+        self.record_length = obs_length  # pyrefly: ignore[implicitly-defined-attribute]
+        self.record_start = self.filepath_or_buffer.tell()  # pyrefly: ignore[implicitly-defined-attribute]
 
-        self.nobs = self._record_count()
+        self.nobs = self._record_count()  # pyrefly: ignore[implicitly-defined-attribute]
 
         # The format name (nform) is recorded without its width or decimals,
         # so DATE9. is stored as b"DATE"; it is ascii in any XPORT file SAS
         # writes, and a non-ascii name simply matches no date format.
-        self._column_convert_types: list[str | None] = [
+        self._column_convert_types: list[str | None] = [  # pyrefly: ignore[implicitly-defined-attribute]
             convert_type_for_format(field["nform"].decode(self._default_encoding))
             if field["ntype"] == "numeric"
             else None
@@ -434,7 +434,7 @@ class XportReader(SASReader):
             for i, field in enumerate(self.fields)
         ]
         dtype = np.dtype(dtypel)
-        self._dtype = dtype
+        self._dtype = dtype  # pyrefly: ignore[implicitly-defined-attribute]
 
     def __next__(self) -> pd.DataFrame:
         return self.read(nrows=self._chunksize or 1)
@@ -548,7 +548,7 @@ class XportReader(SASReader):
                 if self._encoding is not None:
                     v = [y.decode(self._encoding) for y in v]
 
-            df_data.update({x: v})
+            df_data.update({x: v})  # pyrefly: ignore[unbound-name]
         df = pd.DataFrame(df_data, columns=self._output_columns)
 
         if self._index is None:

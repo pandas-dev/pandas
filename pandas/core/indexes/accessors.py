@@ -93,7 +93,7 @@ class Properties(PandasDelegate, PandasObject, NoNewAttributesMixin):
             f"cannot convert an object of type {type(data)} to a datetimelike index"
         )
 
-    def _delegate_property_get(self, name: str):
+    def _delegate_property_get(self, name: str):  # pyrefly: ignore[bad-override]
         from pandas import Series
 
         values = self._get_values()
@@ -124,7 +124,7 @@ class Properties(PandasDelegate, PandasObject, NoNewAttributesMixin):
             "Change values on the original."
         )
 
-    def _delegate_method(self, name: str, *args, **kwargs):
+    def _delegate_method(self, name: str, *args, **kwargs):  # pyrefly: ignore[bad-override]
         from pandas import Series
 
         values = self._get_values()
@@ -221,7 +221,7 @@ class ArrowTemporalProperties(PandasDelegate, PandasObject, NoNewAttributesMixin
         self._orig = orig
         self._freeze()
 
-    def _delegate_property_get(self, name: str):
+    def _delegate_property_get(self, name: str):  # pyrefly: ignore[bad-override]
         try:
             result = getattr(self._parent.array, f"_dt_{name}")
         except AttributeError as err:
@@ -243,7 +243,7 @@ class ArrowTemporalProperties(PandasDelegate, PandasObject, NoNewAttributesMixin
 
         return result
 
-    def _delegate_method(self, name: str, *args, **kwargs):
+    def _delegate_method(self, name: str, *args, **kwargs):  # pyrefly: ignore[bad-override]
         if not hasattr(self._parent.array, f"_dt_{name}"):
             raise NotImplementedError(
                 f"dt.{name} is not supported for {self._parent.dtype}"
@@ -277,7 +277,7 @@ class ArrowTemporalProperties(PandasDelegate, PandasObject, NoNewAttributesMixin
     accessor_mapping=lambda x: f"_dt_{x}",
     raise_on_missing=False,
 )
-@delegate_names(
+@delegate_names(  # pyrefly: ignore[untyped-class-decorator]
     delegate=ArrowExtensionArray,
     accessors=DatetimeArray._datetimelike_methods,
     typ="method",
@@ -304,7 +304,7 @@ class ArrowDatetimeProperties(ArrowTemporalProperties):
         fields = result.flatten()
         iso_calendar_df = DataFrame(
             {
-                col: type(self._parent.array)(fields[i])  # type: ignore[call-arg]
+                col: type(self._parent.array)(fields[i])  # type: ignore[call-arg]  # pyrefly: ignore[bad-argument-count]
                 for i, col in enumerate(["year", "week", "day"])
             },
             index=self._parent.index,
@@ -319,7 +319,7 @@ class ArrowDatetimeProperties(ArrowTemporalProperties):
     accessor_mapping=lambda x: f"_dt_{x}",
     raise_on_missing=False,
 )
-@delegate_names(
+@delegate_names(  # pyrefly: ignore[untyped-class-decorator]
     delegate=ArrowExtensionArray,
     accessors=[
         *TimedeltaArray._datetimelike_methods,
@@ -359,7 +359,7 @@ class ArrowTimedeltaProperties(ArrowTemporalProperties):
     accessors=[*DatetimeArray._datetimelike_ops, "unit"],
     typ="property",
 )
-@delegate_names(
+@delegate_names(  # pyrefly: ignore[untyped-class-decorator]
     delegate=DatetimeArray,
     accessors=[*DatetimeArray._datetimelike_methods, "as_unit"],
     typ="method",
@@ -460,7 +460,7 @@ class DatetimeProperties(Properties):
         from pandas import Series
 
         return Series(
-            self._get_values().to_pydatetime(),
+            self._get_values().to_pydatetime(),  # pyrefly: ignore[missing-attribute]
             index=self._parent.index,
             name=self._parent.name,
             dtype=object,
@@ -537,7 +537,7 @@ class DatetimeProperties(Properties):
         1    <NA>
         Name: week, dtype: UInt32
         """
-        return self._get_values().isocalendar().set_index(self._parent.index)
+        return self._get_values().isocalendar().set_index(self._parent.index)  # pyrefly: ignore[missing-attribute]
 
     @property
     def weekday(self) -> Series:
@@ -553,7 +553,7 @@ class DatetimeProperties(Properties):
             Pandas4Warning,
             stacklevel=find_stack_level(),
         )
-        return self.day_of_week  # type: ignore[attr-defined]
+        return self.day_of_week  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
 
     @property
     def dayofweek(self) -> Series:
@@ -569,7 +569,7 @@ class DatetimeProperties(Properties):
             Pandas4Warning,
             stacklevel=find_stack_level(),
         )
-        return self.day_of_week  # type: ignore[attr-defined]
+        return self.day_of_week  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
 
     @property
     def dayofyear(self) -> Series:
@@ -585,7 +585,7 @@ class DatetimeProperties(Properties):
             Pandas4Warning,
             stacklevel=find_stack_level(),
         )
-        return self.day_of_year  # type: ignore[attr-defined]
+        return self.day_of_year  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
 
     @property
     def daysinmonth(self) -> Series:
@@ -601,13 +601,13 @@ class DatetimeProperties(Properties):
             Pandas4Warning,
             stacklevel=find_stack_level(),
         )
-        return self.days_in_month  # type: ignore[attr-defined]
+        return self.days_in_month  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
 
 
 @delegate_names(
     delegate=TimedeltaArray, accessors=TimedeltaArray._datetimelike_ops, typ="property"
 )
-@delegate_names(
+@delegate_names(  # pyrefly: ignore[untyped-class-decorator]
     delegate=TimedeltaArray,
     accessors=TimedeltaArray._datetimelike_methods,
     typ="method",
@@ -680,7 +680,7 @@ class TimedeltaProperties(Properties):
             Pandas4Warning,
             stacklevel=find_stack_level(),
         )
-        return self._get_values().to_pytimedelta()
+        return self._get_values().to_pytimedelta()  # pyrefly: ignore[missing-attribute]
 
     @property
     def components(self) -> DataFrame:
@@ -720,7 +720,7 @@ class TimedeltaProperties(Properties):
         4     0      0        0        4             0             0            0
         """
         return (
-            self._get_values()
+            self._get_values()  # pyrefly: ignore[missing-attribute]
             .components.set_index(self._parent.index)
             .__finalize__(self._parent)
         )
@@ -766,7 +766,7 @@ class TimedeltaProperties(Properties):
 @delegate_names(
     delegate=PeriodArray, accessors=PeriodArray._datetimelike_ops, typ="property"
 )
-@delegate_names(
+@delegate_names(  # pyrefly: ignore[untyped-class-decorator]
     delegate=PeriodArray, accessors=PeriodArray._datetimelike_methods, typ="method"
 )
 class PeriodProperties(Properties):
@@ -843,7 +843,7 @@ class PeriodProperties(Properties):
             Pandas4Warning,
             stacklevel=find_stack_level(),
         )
-        return self.day_of_week  # type: ignore[attr-defined]
+        return self.day_of_week  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
 
     @property
     def dayofweek(self):
@@ -859,7 +859,7 @@ class PeriodProperties(Properties):
             Pandas4Warning,
             stacklevel=find_stack_level(),
         )
-        return self.day_of_week  # type: ignore[attr-defined]
+        return self.day_of_week  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
 
     @property
     def dayofyear(self):
@@ -875,7 +875,7 @@ class PeriodProperties(Properties):
             Pandas4Warning,
             stacklevel=find_stack_level(),
         )
-        return self.day_of_year  # type: ignore[attr-defined]
+        return self.day_of_year  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
 
     @property
     def daysinmonth(self):
@@ -891,7 +891,7 @@ class PeriodProperties(Properties):
             Pandas4Warning,
             stacklevel=find_stack_level(),
         )
-        return self.days_in_month  # type: ignore[attr-defined]
+        return self.days_in_month  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
 
 
 class CombinedDatetimelikeProperties(
@@ -944,7 +944,7 @@ class CombinedDatetimelikeProperties(
     dtype: int32
     """
 
-    def __new__(cls, data: Series):  # pyright: ignore[reportInconsistentConstructor]
+    def __new__(cls, data: Series):
         # CombinedDatetimelikeProperties isn't really instantiated. Instead
         # we need to choose which parent (datetime or timedelta) is
         # appropriate. Since we're checking the dtypes anyway, we'll just
@@ -961,7 +961,7 @@ class CombinedDatetimelikeProperties(
                 orig.array,
                 name=orig.name,
                 copy=False,
-                dtype=orig._values.categories.dtype,
+                dtype=orig._values.categories.dtype,  # pyrefly: ignore[missing-attribute]
                 index=orig.index,
             )
 

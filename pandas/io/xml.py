@@ -502,7 +502,7 @@ class _EtreeFrameParser(_XMLFrameParser):
             "use them in xpath."
         )
         try:
-            elems = self.xml_doc.findall(  # type: ignore[union-attr]
+            elems = self.xml_doc.findall(  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
                 self.xpath, namespaces=self.namespaces
             )
             children = [ch for el in elems for ch in el.findall("*")]
@@ -526,7 +526,7 @@ class _EtreeFrameParser(_XMLFrameParser):
                 "undeclared namespace prefix."
             ) from err
 
-        return elems  # pyright: ignore[reportReturnType]
+        return elems
 
     def _validate_names(self) -> None:
         children: list[Any]
@@ -535,7 +535,7 @@ class _EtreeFrameParser(_XMLFrameParser):
             if self.iterparse:
                 children = self.iterparse[next(iter(self.iterparse))]
             else:
-                parent = self.xml_doc.find(  # type: ignore[union-attr]
+                parent = self.xml_doc.find(  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
                     self.xpath, namespaces=self.namespaces
                 )
                 children = parent.findall("*") if parent is not None else []
@@ -621,7 +621,7 @@ class _LxmlFrameParser(_XMLFrameParser):
             "use them in xpath."
         )
 
-        elems = self.xml_doc.xpath(  # type: ignore[union-attr]
+        elems = self.xml_doc.xpath(  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
             self.xpath, namespaces=self.namespaces
         )
         children = [ch for el in elems for ch in el.xpath("*")]
@@ -647,7 +647,7 @@ class _LxmlFrameParser(_XMLFrameParser):
             if self.iterparse:
                 children = self.iterparse[next(iter(self.iterparse))]
             else:
-                children = self.xml_doc.xpath(  # type: ignore[union-attr]
+                children = self.xml_doc.xpath(  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
                     self.xpath + "[1]/*", namespaces=self.namespaces
                 )
 

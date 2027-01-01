@@ -114,8 +114,8 @@ def get_pairs() -> list[tuple[type, type[munits.ConversionInterface]]]:
         (pydt.time, TimeConverter),
         (np.datetime64, DatetimeConverter),
     ]
-    pairs.extend(plottable_ea_pairs())
-    return pairs
+    pairs.extend(plottable_ea_pairs())  # pyrefly: ignore[bad-argument-type]
+    return pairs  # pyrefly: ignore[bad-return]
 
 
 def register_pandas_matplotlib_converters(func: F) -> F:
@@ -202,7 +202,7 @@ def bday_count(dt) -> int:
 def bday_to_datetime(ordinal: int) -> datetime:
     """Inverse of bday_count (replaces Period(ordinal=N, freq='B'))."""
     dt64 = np.busday_offset(np.datetime64("1970-01-01", "D"), ordinal)
-    return dt64.astype("datetime64[us]").item()
+    return dt64.astype("datetime64[us]").item()  # pyrefly: ignore[no-any-return-explicit]
 
 
 def bday_count_array(dates: np.ndarray) -> np.ndarray:
@@ -219,7 +219,7 @@ def bday_offset_array(ordinals: np.ndarray) -> np.ndarray:
 
 class TimeConverter(munits.ConversionInterface):
     @staticmethod
-    def convert(value, unit, axis):
+    def convert(value, unit, axis):  # pyrefly: ignore[bad-override-param-name]
         valid_types = (str, pydt.time)
         if isinstance(value, valid_types) or is_integer(value) or is_float(value):
             return time2num(value)
@@ -230,21 +230,21 @@ class TimeConverter(munits.ConversionInterface):
         return value
 
     @staticmethod
-    def axisinfo(unit, axis) -> munits.AxisInfo | None:
+    def axisinfo(unit, axis) -> munits.AxisInfo | None:  # pyrefly: ignore[bad-override]
         if unit != "time":
             return None
 
-        majloc = mpl.ticker.AutoLocator()  # pyright: ignore[reportAttributeAccessIssue]
+        majloc = mpl.ticker.AutoLocator()  # pyrefly: ignore[implicit-import]
         majfmt = TimeFormatter(majloc)
         return munits.AxisInfo(majloc=majloc, majfmt=majfmt, label="time")
 
     @staticmethod
-    def default_units(x, axis) -> str:
+    def default_units(x, axis) -> str:  # pyrefly: ignore[bad-override]
         return "time"
 
 
 # time formatter
-class TimeFormatter(mpl.ticker.Formatter):  # pyright: ignore[reportAttributeAccessIssue]
+class TimeFormatter(mpl.ticker.Formatter):  # pyrefly: ignore[implicit-import]
     def __init__(self, locs) -> None:
         self.set_locs(locs)
 
@@ -289,7 +289,7 @@ class TimeFormatter(mpl.ticker.Formatter):  # pyright: ignore[reportAttributeAcc
 
 class PeriodConverter(mdates.DateConverter):
     @staticmethod
-    def convert(values, unit, axis: Axis):
+    def convert(values, unit, axis: Axis):  # pyrefly: ignore[bad-override-param-name]
         # Reached via e.g. `ax.set_xlim`
 
         # In tests as of 2025-09-24, unit is always None except for 3 tests
@@ -298,7 +298,7 @@ class PeriodConverter(mdates.DateConverter):
 
         if not hasattr(axis, "freq"):
             raise TypeError("Axis must have `freq` set to convert to Periods")
-        freq = to_offset(axis.freq, is_period=True)  # pyright: ignore[reportAttributeAccessIssue]
+        freq = to_offset(axis.freq, is_period=True)
         return PeriodConverter.convert_from_freq(values, freq)
 
     @staticmethod
@@ -312,7 +312,7 @@ class PeriodConverter(mdates.DateConverter):
     @staticmethod
     def _convert_1d(values, freq: BaseOffset):
         # error: "BaseOffset" has no attribute "_period_dtype_code"
-        dtype_code = freq._period_dtype_code  # type: ignore[attr-defined]
+        dtype_code = freq._period_dtype_code  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
         is_bday = FreqGroup.from_period_dtype_code(dtype_code) == FreqGroup.FR_BUS
 
         valid_types = (str, datetime, Period, pydt.date, np.datetime64)
@@ -384,11 +384,11 @@ def _get_datevalue(date, freq):
         if FreqGroup.from_period_dtype_code(dtype_code).value < FreqGroup.FR_DAY.value:
             # Coarser axes keep flooring: their own data and user ticks sit
             #  at the period that contains them.
-            return period.ordinal  # pyright: ignore[reportAttributeAccessIssue]
+            return period.ordinal  # pyrefly: ignore[missing-attribute]
         # GH#18467 place off-period dates between ordinals instead of flooring;
         #  a string can still carry a tz, and Period used its wall time
-        offset = Timestamp(date).tz_localize(None) - period.start_time
-        return period.ordinal + offset.value / freq_obj.base.nanos
+        offset = Timestamp(date).tz_localize(None) - period.start_time  # pyrefly: ignore[missing-attribute]
+        return period.ordinal + offset.value / freq_obj.base.nanos  # pyrefly: ignore[missing-attribute]
     elif is_integer(date) or is_float(date):
         return date
     elif date is None:
@@ -399,7 +399,7 @@ def _get_datevalue(date, freq):
 # Datetime Conversion
 class DatetimeConverter(mdates.DateConverter):
     @staticmethod
-    def convert(values, unit, axis: Axis):
+    def convert(values, unit, axis: Axis):  # pyrefly: ignore[bad-override-param-name]
         # Reached via e.g. `ax.set_xlim`
 
         # In tests as of 2025-09-24, unit is always None except for 3 tests
@@ -474,7 +474,7 @@ class DatetimeConverter(mdates.DateConverter):
 
 
 class PandasAutoDateFormatter(mdates.AutoDateFormatter):
-    def __init__(self, locator, tz=None, defaultfmt: str = "%Y-%m-%d") -> None:
+    def __init__(self, locator, tz=None, defaultfmt: str = "%Y-%m-%d") -> None:  # pyrefly: ignore[missing-super-call]
         mdates.AutoDateFormatter.__init__(self, locator, tz, defaultfmt)
 
 
@@ -490,11 +490,11 @@ class PandasAutoDateLocator(mdates.AutoDateLocator):
 
             # error: Item "None" of "Axis | _DummyAxis | _AxisWrapper | None"
             # has no attribute "get_data_interval"
-            locator.axis.set_view_interval(  # type: ignore[union-attr]
-                *self.axis.get_view_interval()  # type: ignore[union-attr]
+            locator.axis.set_view_interval(  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
+                *self.axis.get_view_interval()  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
             )
-            locator.axis.set_data_interval(  # type: ignore[union-attr]
-                *self.axis.get_data_interval()  # type: ignore[union-attr]
+            locator.axis.set_data_interval(  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
+                *self.axis.get_data_interval()  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
             )
             return locator
 
@@ -507,11 +507,11 @@ class PandasAutoDateLocator(mdates.AutoDateLocator):
 class MilliSecondLocator(mdates.DateLocator):
     UNIT = 1.0 / (24 * 3600 * 1000)
 
-    def __init__(self, tz) -> None:
+    def __init__(self, tz) -> None:  # pyrefly: ignore[missing-super-call]
         mdates.DateLocator.__init__(self, tz)
         self._interval = 1.0
 
-    def _get_unit(self):
+    def _get_unit(self):  # pyrefly: ignore[bad-override]
         return self.get_unit_generic(-1)
 
     @staticmethod
@@ -558,7 +558,7 @@ class MilliSecondLocator(mdates.DateLocator):
 
         try:
             if len(all_dates) > 0:
-                locs = self.raise_if_exceeds(mdates.date2num(all_dates))
+                locs = self.raise_if_exceeds(mdates.date2num(all_dates))  # pyrefly: ignore[bad-argument-type]
                 return locs
         except Exception:  # pragma: no cover
             pass
@@ -566,7 +566,7 @@ class MilliSecondLocator(mdates.DateLocator):
         lims = mdates.date2num([dmin, dmax])
         return lims
 
-    def _get_interval(self):
+    def _get_interval(self):  # pyrefly: ignore[bad-override]
         return self._interval
 
     def autoscale(self):
@@ -625,7 +625,7 @@ def _period_break(
         Name of the period to monitor.
     """
     mask = _period_break_mask(dates, period)
-    return np.nonzero(mask)[0]
+    return np.nonzero(mask)[0]  # pyrefly: ignore[no-any-return-implicit]
 
 
 def _period_break_mask(
@@ -634,11 +634,11 @@ def _period_break_mask(
     # DatetimeIndex has no .week attribute; use .isocalendar().week instead
     if period == "week" and isinstance(dates, DatetimeIndex):
         current = dates.isocalendar().week.values
-        previous = (dates - 1 * dates.freq).isocalendar().week.values  # type: ignore[operator]
+        previous = (dates - 1 * dates.freq).isocalendar().week.values  # type: ignore[operator]  # pyrefly: ignore[unsupported-operation]
     else:
         current = getattr(dates, period)
-        previous = getattr(dates - 1 * dates.freq, period)  # type: ignore[operator]
-    return current != previous
+        previous = getattr(dates - 1 * dates.freq, period)  # type: ignore[operator]  # pyrefly: ignore[unsupported-operation]
+    return current != previous  # pyrefly: ignore[no-any-return-explicit]
 
 
 def has_level_label(label_flags: npt.NDArray[np.intp], vmin: float) -> bool:
@@ -659,14 +659,14 @@ def has_level_label(label_flags: npt.NDArray[np.intp], vmin: float) -> bool:
 
 def _get_periods_per_ymd(freq: BaseOffset) -> tuple[int, int, int]:
     # error: "BaseOffset" has no attribute "_period_dtype_code"
-    dtype_code = freq._period_dtype_code  # type: ignore[attr-defined]
+    dtype_code = freq._period_dtype_code  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
     freq_group = FreqGroup.from_period_dtype_code(dtype_code)
 
     ppd = -1  # placeholder for above-day freqs
 
-    if dtype_code >= FreqGroup.FR_HR.value:  # pyright: ignore[reportAttributeAccessIssue]
+    if dtype_code >= FreqGroup.FR_HR.value:
         # error: "BaseOffset" has no attribute "_creso"
-        ppd = periods_per_day(freq._creso)  # type: ignore[attr-defined]
+        ppd = periods_per_day(freq._creso)  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
         ppm = 28 * ppd
         ppy = 365 * ppd
     elif freq_group == FreqGroup.FR_BUS:
@@ -721,7 +721,7 @@ def _daily_finder(
     vmin: float, vmax: float, freq: BaseOffset, anchor: int | None = None
 ) -> np.ndarray:
     # error: "BaseOffset" has no attribute "_period_dtype_code"
-    dtype_code = freq._period_dtype_code  # type: ignore[attr-defined]
+    dtype_code = freq._period_dtype_code  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
     freq_group = FreqGroup.from_period_dtype_code(dtype_code)
 
     periodsperday, periodspermonth, periodsperyear = _get_periods_per_ymd(freq)
@@ -870,7 +870,7 @@ def _daily_finder(
     elif span <= periodsperyear // 4:
         month_start = _period_break(dates_, "month")
         info_maj[month_start] = True
-        if dtype_code < FreqGroup.FR_HR.value:  # pyright: ignore[reportAttributeAccessIssue]
+        if dtype_code < FreqGroup.FR_HR.value:
             info["min"] = True
         else:
             day_start = _period_break(dates_, "day")
@@ -915,7 +915,7 @@ def _daily_finder(
         info_min[month_start] = True
         info_min[year_start] = False
 
-        month_break = dates_[month_start].month  # pyright: ignore[reportAttributeAccessIssue]
+        month_break = dates_[month_start].month
         jan_or_jul = month_start[(month_break == 1) | (month_break == 7)]
         info_fmt[jan_or_jul] = "%b"
         info_fmt[year_start] = "%b\n%Y"
@@ -930,7 +930,7 @@ def _daily_finder(
     # Case 6. More than 12 years ................
     else:
         year_start = _period_break(dates_, "year")
-        year_break = dates_[year_start].year  # pyright: ignore[reportAttributeAccessIssue]
+        year_break = dates_[year_start].year
         nyears = span / periodsperyear
         (min_anndef, maj_anndef) = _get_default_annual_spacing(nyears)
         major_idx = year_start[(year_break % maj_anndef == 0)]
@@ -1093,7 +1093,7 @@ def _annual_finder(
 
 def get_finder(freq: BaseOffset):
     # error: "BaseOffset" has no attribute "_period_dtype_code"
-    dtype_code = freq._period_dtype_code  # type: ignore[attr-defined]
+    dtype_code = freq._period_dtype_code  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
     fgroup = FreqGroup.from_period_dtype_code(dtype_code)
 
     if fgroup == FreqGroup.FR_ANN:
@@ -1102,13 +1102,13 @@ def get_finder(freq: BaseOffset):
         return _quarterly_finder
     elif fgroup == FreqGroup.FR_MTH:
         return _monthly_finder
-    elif (dtype_code >= FreqGroup.FR_BUS.value) or fgroup == FreqGroup.FR_WK:  # pyright: ignore[reportAttributeAccessIssue]
+    elif (dtype_code >= FreqGroup.FR_BUS.value) or fgroup == FreqGroup.FR_WK:
         return _daily_finder
     else:  # pragma: no cover
         raise NotImplementedError(f"Unsupported frequency: {dtype_code}")
 
 
-class TimeSeries_DateLocator(mpl.ticker.Locator):  # pyright: ignore[reportAttributeAccessIssue]
+class TimeSeries_DateLocator(mpl.ticker.Locator):  # pyrefly: ignore[implicit-import]
     """
     Locates the ticks along an axis controlled by a :class:`Series`.
 
@@ -1122,7 +1122,7 @@ class TimeSeries_DateLocator(mpl.ticker.Locator):  # pyright: ignore[reportAttri
         Whether the locator should work in dynamic mode.
     """
 
-    axis: Axis
+    axis: Axis  # pyrefly: ignore[bad-override-mutable-attribute, uninitialized-instance-variable]
 
     def __init__(
         self,
@@ -1167,7 +1167,7 @@ class TimeSeries_DateLocator(mpl.ticker.Locator):  # pyright: ignore[reportAttri
         if vmin == vmax:
             vmin -= 1
             vmax += 1
-        return mpl.transforms.nonsingular(vmin, vmax)
+        return mpl.transforms.nonsingular(vmin, vmax)  # pyrefly: ignore[implicit-import]
 
 
 # -------------------------------------------------------------------------
@@ -1175,7 +1175,7 @@ class TimeSeries_DateLocator(mpl.ticker.Locator):  # pyright: ignore[reportAttri
 # -------------------------------------------------------------------------
 
 
-class TimeSeries_DateFormatter(mpl.ticker.Formatter):  # pyright: ignore[reportAttributeAccessIssue]
+class TimeSeries_DateFormatter(mpl.ticker.Formatter):  # pyrefly: ignore[implicit-import]
     """
     Formats the ticks along an axis controlled by a :class:`PeriodIndex`.
 
@@ -1190,7 +1190,7 @@ class TimeSeries_DateFormatter(mpl.ticker.Formatter):  # pyright: ignore[reportA
         Whether the formatter works in dynamic mode or not.
     """
 
-    axis: Axis
+    axis: Axis  # pyrefly: ignore[bad-override-mutable-attribute, uninitialized-instance-variable]
 
     def __init__(
         self,
@@ -1233,7 +1233,7 @@ class TimeSeries_DateFormatter(mpl.ticker.Formatter):  # pyright: ignore[reportA
 
     def __call__(self, x, pos: int | None = 0) -> str:
         # error: "BaseOffset" has no attribute "_period_dtype_code"
-        dtype_code = self.freq._period_dtype_code  # type: ignore[attr-defined]
+        dtype_code = self.freq._period_dtype_code  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
         freq_group = FreqGroup.from_period_dtype_code(dtype_code)
         is_bday = freq_group == FreqGroup.FR_BUS
 
@@ -1251,7 +1251,7 @@ class TimeSeries_DateFormatter(mpl.ticker.Formatter):  # pyright: ignore[reportA
                 if (
                     isinstance(
                         self.axis.get_major_locator(),
-                        mpl.ticker.FixedLocator,  # pyright: ignore[reportAttributeAccessIssue]
+                        mpl.ticker.FixedLocator,  # pyrefly: ignore[implicit-import]
                     )
                     and freq_group.value >= FreqGroup.FR_DAY.value
                 ):
@@ -1286,7 +1286,7 @@ class TimeSeries_DateFormatter(mpl.ticker.Formatter):  # pyright: ignore[reportA
             return period.strftime(fmt)
 
 
-class TimeSeries_TimedeltaFormatter(mpl.ticker.Formatter):  # pyright: ignore[reportAttributeAccessIssue]
+class TimeSeries_TimedeltaFormatter(mpl.ticker.Formatter):  # pyrefly: ignore[implicit-import]
     """
     Formats the ticks along an axis controlled by a :class:`TimedeltaIndex`.
     """
@@ -1295,7 +1295,7 @@ class TimeSeries_TimedeltaFormatter(mpl.ticker.Formatter):  # pyright: ignore[re
         self.unit = unit
         super().__init__()
 
-    axis: Axis
+    axis: Axis  # pyrefly: ignore[bad-override-mutable-attribute, uninitialized-instance-variable]
 
     @staticmethod
     def format_timedelta_ticks(x, pos, n_decimals: int, exp: int = 9) -> str:

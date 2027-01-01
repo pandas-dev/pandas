@@ -775,7 +775,7 @@ def _adjust_to_origin(arg, origin, unit, errors: DateTimeErrorChoices = "raise")
             raise ValueError(f"origin offset {offset} must be tz-naive")
         tda = extract_array(to_timedelta(arg, unit=unit, errors=errors))
         try:
-            arg = offset + tda
+            arg = offset + tda  # pyrefly: ignore[unsupported-operation]
         except (OutOfBoundsDatetime, OutOfBoundsTimedelta, OverflowError) as err:
             # GH#63419 the timedeltas fit their own resolution, but
             # offset + tda overflows datetime64
@@ -790,7 +790,7 @@ def _adjust_to_origin(arg, origin, unit, errors: DateTimeErrorChoices = "raise")
             else:
                 # adding to NaT cannot overflow
                 assert isinstance(offset, Timestamp)
-                arg = _coerce_origin_overflow(offset, tda)
+                arg = _coerce_origin_overflow(offset, tda)  # pyrefly: ignore[bad-argument-type]
     return arg
 
 
@@ -804,7 +804,7 @@ def _coerce_origin_overflow(offset: Timestamp, tda: TimedeltaArray) -> DatetimeA
     # exact conversion factors as Python ints to avoid intermediate overflow
     td_factor = pps_res // periods_per_second(tda._creso)
     off_factor = pps_res // periods_per_second(offset._creso)
-    offset_i8 = int(offset._value) * off_factor
+    offset_i8 = int(offset._value) * off_factor  # pyrefly: ignore[unnecessary-type-conversion]
 
     i8max = np.iinfo(np.int64).max
     if not -i8max <= offset_i8 <= i8max:
@@ -822,11 +822,11 @@ def _coerce_origin_overflow(offset: Timestamp, tda: TimedeltaArray) -> DatetimeA
     mask = (i8vals < lo) | (i8vals > hi)
     new_vals = np.where(mask, iNaT, i8vals).view(tda.dtype)
     tda = type(tda)._simple_new(new_vals, dtype=tda.dtype)
-    return offset + tda
+    return offset + tda  # pyrefly: ignore[no-any-return-implicit]
 
 
 @overload
-def to_datetime(
+def to_datetime(  # pyrefly: ignore[inconsistent-overload-default]
     arg: DatetimeScalar,
     errors: DateTimeErrorChoices = ...,
     dayfirst: bool = ...,
@@ -1275,7 +1275,7 @@ def to_datetime(
             # GH#63419 _adjust_to_origin already produced the final datetime
             # result; localize and re-wrap into the input's container type.
             if utc:
-                arg = arg.tz_localize("utc")  # type: ignore[union-attr]
+                arg = arg.tz_localize("utc")  # type: ignore[union-attr]  # pyrefly: ignore[missing-attribute]
             if is_series:
                 from pandas import Series
 
@@ -1283,7 +1283,7 @@ def to_datetime(
             if is_list_like(arg):
                 return DatetimeIndex(arg, name=arg_name)
             else:
-                return arg  # type: ignore[return-value]
+                return arg  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
 
     convert_listlike = partial(
         _convert_listlike_datetimes,
@@ -1292,7 +1292,7 @@ def to_datetime(
         dayfirst=dayfirst,
         yearfirst=yearfirst,
         errors=errors,
-        exact=exact,  # type: ignore[arg-type]
+        exact=exact,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
     )
     result: Timestamp | NaTType | Series | Index
 
@@ -1325,7 +1325,7 @@ def to_datetime(
             # "Union[float, str, datetime, List[Any], Tuple[Any, ...], ExtensionArray,
             # ndarray[Any, Any], Series]"; expected "Union[List[Any], Tuple[Any, ...],
             # Union[Union[ExtensionArray, ndarray[Any, Any]], Index, Series], Series]"
-            argc = cast(
+            argc = cast(  # pyrefly: ignore[bad-argument-type]
                 "list[Any] | tuple[Any, ...] | ExtensionArray | np.ndarray | Series "
                 "| Index",
                 arg,
@@ -1341,18 +1341,18 @@ def to_datetime(
 
             cache_array = Series([], dtype=object)  # just an empty array
         if not cache_array.empty:
-            result = _convert_and_box_cache(argc, cache_array)
+            result = _convert_and_box_cache(argc, cache_array)  # pyrefly: ignore[unbound-name]
         else:
-            result = convert_listlike(argc, format)
+            result = convert_listlike(argc, format)  # pyrefly: ignore[unbound-name]
     else:
         result = convert_listlike(np.array([arg]), format)[0]
         if isinstance(arg, bool) and isinstance(result, np.bool_):
-            result = bool(result)  # TODO: avoid this kludge.
+            result = bool(result)  # TODO: avoid this kludge.  # pyrefly: ignore[bad-assignment]
 
     #  error: Incompatible return value type (got "Union[Timestamp, NaTType,
     # Series, Index]", expected "Union[DatetimeIndex, Series, float, str,
     # NaTType, None]")
-    return result  # type: ignore[return-value]
+    return result  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
 
 
 # mappings for assembling units

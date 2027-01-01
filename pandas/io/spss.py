@@ -107,4 +107,4 @@ def read_spss(
     df.attrs = metadata.__dict__
     if dtype_backend is not lib.no_default:
         df = df.convert_dtypes(dtype_backend=dtype_backend)
-    return df
+    return df  # pyrefly: ignore[no-any-return-explicit]

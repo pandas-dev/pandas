@@ -342,7 +342,7 @@ def deprecate_nonkeyword_arguments(
             return func(*args, **kwargs)
 
         # error: "Callable[P, T]" has no attribute "__signature__"
-        wrapper.__signature__ = new_sig  # type: ignore[attr-defined]
+        wrapper.__signature__ = new_sig  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
         return wrapper
 
     return decorate
@@ -543,11 +543,11 @@ def set_module(module: str | None) -> Callable[[F], F]:
                 # Store the original module for classes to ensure the docs build
                 # can resolve the true source location after re-exporting
                 try:
-                    func._module_source = func.__module__  # type: ignore[attr-defined]
+                    func._module_source = func.__module__  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
                 except AttributeError:
                     pass
 
             func.__module__ = module
-        return cast("F", func)  # type: ignore[redundant-cast]
+        return cast("F", func)  # type: ignore[redundant-cast]  # pyrefly: ignore[redundant-cast]
 
     return decorator

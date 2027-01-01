@@ -180,7 +180,7 @@ def validate_clip_with_axis(
 
 
 @overload
-def validate_clip_with_axis[AxisNoneT: (Axis, None)](
+def validate_clip_with_axis[AxisNoneT: (Axis, None)](  # pyrefly: ignore[inconsistent-overload]
     axis: AxisNoneT, args: tuple[Any, ...], kwargs: dict[str, Any]
 ) -> AxisNoneT: ...
 
@@ -198,12 +198,12 @@ def validate_clip_with_axis[AxisNoneT: (Axis, None)](
         args = (axis, *args)
         # error: Incompatible types in assignment (expression has type "None",
         # variable has type "Union[ndarray[Any, Any], str, int]")
-        axis = None  # type: ignore[assignment]
+        axis = None  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
 
     validate_clip(args, kwargs)
     # error: Incompatible return value type (got "Union[ndarray[Any, Any],
     # str, int]", expected "Union[str, int, None]")
-    return axis  # type: ignore[return-value]
+    return axis  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
 
 
 CUM_FUNC_DEFAULTS: dict[str, Any] = {}

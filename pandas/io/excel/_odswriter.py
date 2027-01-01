@@ -28,11 +28,11 @@ if TYPE_CHECKING:
     from pandas.io.formats.excel import ExcelCell
 
 
-class ODSWriter(ExcelWriter["OpenDocumentSpreadsheet"]):
+class ODSWriter(ExcelWriter["OpenDocumentSpreadsheet"]):  # pyrefly: ignore[not-a-type]
     _engine = "odf"
     _supported_extensions = (".ods",)
 
-    def __init__(  # pyright: ignore[reportInconsistentConstructor]
+    def __init__(
         self,
         path: FilePath | WriteExcelBuffer | ExcelWriter[Any],
         engine: str | None = None,
@@ -63,7 +63,7 @@ class ODSWriter(ExcelWriter["OpenDocumentSpreadsheet"]):
         self._style_dict: dict[str, str] = {}
 
     @property
-    def book(self) -> OpenDocumentSpreadsheet:
+    def book(self) -> OpenDocumentSpreadsheet:  # pyrefly: ignore[not-a-type]
         """
         Book instance of class odf.opendocument.OpenDocumentSpreadsheet.
 
@@ -131,7 +131,7 @@ class ODSWriter(ExcelWriter["OpenDocumentSpreadsheet"]):
         for _ in range(startrow):
             wks.addElement(TableRow())
 
-        rows: defaultdict[int, TableRow] = defaultdict(TableRow)
+        rows: defaultdict[int, TableRow] = defaultdict(TableRow)  # pyrefly: ignore[not-a-type]
         col_count: defaultdict[int, int] = defaultdict(int)
 
         for cell in sorted(cells, key=lambda cell: (cell.row, cell.col)):

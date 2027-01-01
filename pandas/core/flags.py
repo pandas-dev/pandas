@@ -98,7 +98,7 @@ class Flags:
 
     @allows_duplicate_labels.setter
     def allows_duplicate_labels(self, value: bool) -> None:
-        value = bool(value)
+        value = bool(value)  # pyrefly: ignore[unnecessary-type-conversion]
         obj = self._obj()
         if obj is None:
             raise ValueError("This flag's object has been deleted.")
@@ -113,7 +113,7 @@ class Flags:
         if key not in self._keys:
             raise KeyError(key)
 
-        return getattr(self, key)
+        return getattr(self, key)  # pyrefly: ignore[no-any-return-explicit]
 
     def __setitem__(self, key: str, value: bool) -> None:
         if key not in self._keys:

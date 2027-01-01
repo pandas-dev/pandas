@@ -141,7 +141,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
     After resampling, see aggregate, apply, and transform functions.
     """
 
-    _grouper: BinGrouper
+    _grouper: BinGrouper  # pyrefly: ignore[bad-override-mutable-attribute]
     _timegrouper: TimeGrouper
     binner: DatetimeIndex | TimedeltaIndex | PeriodIndex  # depends on subclass
     exclusions: frozenset[Hashable] = frozenset()  # for SelectionMixin compat
@@ -232,7 +232,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
         -------
         Series or DataFrame
         """
-        return obj._consolidate()
+        return obj._consolidate()  # pyrefly: ignore[no-any-return-explicit]
 
     def _get_binner_for_time(self):
         raise AbstractMethodError(self)
@@ -347,7 +347,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
         return super().pipe(func, *args, **kwargs)
 
     @final
-    def aggregate(self, func=None, *args, **kwargs):
+    def aggregate(self, func=None, *args, **kwargs):  # pyrefly: ignore[bad-override]
         """
         Aggregate using one or more operations over the specified axis.
 
@@ -448,14 +448,14 @@ class Resampler(BaseGroupBy[Any], PandasObject):
         2013-01-01 00:00:02      3.5      7
         2013-01-01 00:00:04      5.0      5
         """
-        result = ResamplerWindowApply(self, func, args=args, kwargs=kwargs).agg()
+        result = ResamplerWindowApply(self, func, args=args, kwargs=kwargs).agg()  # pyrefly: ignore[bad-argument-type]
         if result is None:
             how = func
             result = self._groupby_and_aggregate(how, *args, **kwargs)
 
         return result
 
-    agg = aggregate
+    agg = aggregate  # pyrefly: ignore[bad-override]
     apply = aggregate
 
     @final
@@ -520,7 +520,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
     def _upsample(self, f, limit: int | None = None, fill_value=None):
         raise AbstractMethodError(self)
 
-    def _gotitem(self, key, ndim: int, subset=None):
+    def _gotitem(self, key, ndim: int, subset=None):  # pyrefly: ignore[bad-override]
         """
         Sub-classes to define. Return a sliced object.
 
@@ -1072,7 +1072,7 @@ class Resampler(BaseGroupBy[Any], PandasObject):
 
         # Make sure that original data points which do not align with the
         # resampled index are removed
-        result_interpolated = result_interpolated.loc[final_index]
+        result_interpolated = result_interpolated.loc[final_index]  # pyrefly: ignore[unbound-name]
 
         # Make sure frequency indexes are preserved
         result_interpolated.index = final_index
@@ -2051,7 +2051,7 @@ class _GroupByMixin(PandasObject, SelectionMixin[Any]):
     Provide the groupby facilities.
     """
 
-    _attributes: list[str]  # in practice the same as Resampler._attributes
+    _attributes: list[str]  # in practice the same as Resampler._attributes  # pyrefly: ignore[uninitialized-instance-variable]
     _selection: IndexLabel | None = None
     _groupby: GroupBy[Any]
     _timegrouper: TimeGrouper
@@ -2122,7 +2122,7 @@ class _GroupByMixin(PandasObject, SelectionMixin[Any]):
     _groupby_and_aggregate = _apply
 
     @final
-    def _gotitem(self, key, ndim, subset=None):
+    def _gotitem(self, key, ndim, subset=None):  # pyrefly: ignore[bad-override]
         """
         Sub-classes to define. Return a sliced object.
 
@@ -2162,13 +2162,13 @@ class _GroupByMixin(PandasObject, SelectionMixin[Any]):
 
 
 class DatetimeIndexResampler(Resampler):
-    ax: DatetimeIndex
+    ax: DatetimeIndex  # pyrefly: ignore[bad-override-mutable-attribute, uninitialized-instance-variable]
 
     @property
     def _resampler_for_grouping(self) -> type[DatetimeIndexResamplerGroupBy]:
         return DatetimeIndexResamplerGroupBy
 
-    def _get_binner_for_time(self):
+    def _get_binner_for_time(self):  # pyrefly: ignore[bad-override]
         # this is how we are actually creating the bins
         return self._timegrouper._get_time_bins(self.ax)
 
@@ -2210,7 +2210,7 @@ class DatetimeIndexResampler(Resampler):
             binner = binner[:-1]
         return binner
 
-    def _upsample(self, method, limit: int | None = None, fill_value=None):
+    def _upsample(self, method, limit: int | None = None, fill_value=None):  # pyrefly: ignore[bad-override-param-name]
         """
         Parameters
         ----------
@@ -2272,7 +2272,7 @@ class DatetimeIndexResampler(Resampler):
 @set_module("pandas.api.typing")
 # error: Definition of "ax" in base class "_GroupByMixin" is incompatible
 # with definition in base class "DatetimeIndexResampler"
-class DatetimeIndexResamplerGroupBy(  # type: ignore[misc]
+class DatetimeIndexResamplerGroupBy(  # type: ignore[misc]  # pyrefly: ignore[inconsistent-inheritance]
     _GroupByMixin, DatetimeIndexResampler
 ):
     """
@@ -2287,10 +2287,10 @@ class DatetimeIndexResamplerGroupBy(  # type: ignore[misc]
 class PeriodIndexResampler(DatetimeIndexResampler):
     # error: Incompatible types in assignment (expression has type "PeriodIndex", base
     # class "DatetimeIndexResampler" defined the type as "DatetimeIndex")
-    ax: PeriodIndex  # type: ignore[assignment]
+    ax: PeriodIndex  # type: ignore[assignment]  # pyrefly: ignore[bad-override, uninitialized-instance-variable]
 
     @property
-    def _resampler_for_grouping(self):
+    def _resampler_for_grouping(self):  # pyrefly: ignore[bad-override]
         return PeriodIndexResamplerGroupBy
 
     def _get_binner_for_time(self):
@@ -2372,7 +2372,7 @@ class PeriodIndexResampler(DatetimeIndexResampler):
 @set_module("pandas.api.typing")
 # error: Definition of "ax" in base class "_GroupByMixin" is incompatible with
 # definition in base class "PeriodIndexResampler"
-class PeriodIndexResamplerGroupBy(  # type: ignore[misc]
+class PeriodIndexResamplerGroupBy(  # type: ignore[misc]  # pyrefly: ignore[inconsistent-inheritance]
     _GroupByMixin, PeriodIndexResampler
 ):
     """
@@ -2387,13 +2387,13 @@ class PeriodIndexResamplerGroupBy(  # type: ignore[misc]
 class TimedeltaIndexResampler(DatetimeIndexResampler):
     # error: Incompatible types in assignment (expression has type "TimedeltaIndex",
     # base class "DatetimeIndexResampler" defined the type as "DatetimeIndex")
-    ax: TimedeltaIndex  # type: ignore[assignment]
+    ax: TimedeltaIndex  # type: ignore[assignment]  # pyrefly: ignore[bad-override, uninitialized-instance-variable]
 
     @property
-    def _resampler_for_grouping(self):
+    def _resampler_for_grouping(self):  # pyrefly: ignore[bad-override]
         return TimedeltaIndexResamplerGroupBy
 
-    def _get_binner_for_time(self):
+    def _get_binner_for_time(self):  # pyrefly: ignore[bad-override]
         return self._timegrouper._get_time_delta_bins(self.ax)
 
     def _adjust_binner_for_upsample(self, binner):
@@ -2409,7 +2409,7 @@ class TimedeltaIndexResampler(DatetimeIndexResampler):
 @set_module("pandas.api.typing")
 # error: Definition of "ax" in base class "_GroupByMixin" is incompatible with
 # definition in base class "DatetimeIndexResampler"
-class TimedeltaIndexResamplerGroupBy(  # type: ignore[misc]
+class TimedeltaIndexResamplerGroupBy(  # type: ignore[misc]  # pyrefly: ignore[inconsistent-inheritance]
     _GroupByMixin, TimedeltaIndexResampler
 ):
     """
@@ -2434,7 +2434,7 @@ def get_resampler(obj: Series | DataFrame, **kwds) -> Resampler:
     """
     Create a TimeGrouper and return our resampler.
     """
-    tg = TimeGrouper(obj, **kwds)  # type: ignore[arg-type]
+    tg = TimeGrouper(obj, **kwds)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
     return tg._get_resampler(obj)
 
 
@@ -2456,7 +2456,7 @@ def get_resampler_for_grouping(
     # .resample uses 'on' similar to how .groupby uses 'key'
     tg = TimeGrouper(freq=rule, key=on, **kwargs)
     resampler = tg._get_resampler(groupby.obj)
-    return resampler._get_resampler_for_grouping(groupby=groupby, key=tg.key)
+    return resampler._get_resampler_for_grouping(groupby=groupby, key=tg.key)  # pyrefly: ignore[no-any-return-explicit]
 
 
 @set_module("pandas.api.typing")
@@ -2514,10 +2514,10 @@ class TimeGrouper(Grouper):
         if convention not in {None, "start", "end", "e", "s"}:
             raise ValueError(f"Unsupported value {convention} for `convention`")
 
-        if (key is None and obj is not None and isinstance(obj.index, PeriodIndex)) or (  # type: ignore[attr-defined]
+        if (key is None and obj is not None and isinstance(obj.index, PeriodIndex)) or (  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
             key is not None
             and obj is not None
-            and getattr(obj[key], "dtype", None) == "period"  # type: ignore[index]
+            and getattr(obj[key], "dtype", None) == "period"  # type: ignore[index]  # pyrefly: ignore[bad-index]
         ):
             freq = to_offset(freq, is_period=True)
         else:
@@ -2595,7 +2595,7 @@ class TimeGrouper(Grouper):
             try:
                 # error: Incompatible types in assignment (expression has type
                 # "Timestamp | NaTType", variable has type "TimeGrouperOrigin")
-                self.origin = Timestamp(origin)  # type: ignore[assignment]
+                self.origin = Timestamp(origin)  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
             except (ValueError, TypeError) as err:
                 raise ValueError(
                     "'origin' should be equal to 'epoch', 'start', 'start_day', "
@@ -2606,7 +2606,7 @@ class TimeGrouper(Grouper):
         try:
             # error: Incompatible types in assignment (expression has type
             # "Timedelta | NaTType | None", variable has type "Timedelta | None")
-            self.offset = Timedelta(offset) if offset is not None else None  # type: ignore[assignment]
+            self.offset = Timedelta(offset) if offset is not None else None  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
         except (ValueError, TypeError) as err:
             raise ValueError(
                 "'offset' should be a Timedelta convertible type. "
@@ -2728,7 +2728,10 @@ class TimeGrouper(Grouper):
 
         if len(ax) == 0:
             binner = labels = DatetimeIndex(
-                data=[], freq=self.freq, name=ax.name, dtype=ax.dtype
+                data=[],
+                freq=self.freq,  # pyrefly: ignore[bad-argument-type]
+                name=ax.name,
+                dtype=ax.dtype,
             )
             return binner, [], labels
 
@@ -2741,7 +2744,10 @@ class TimeGrouper(Grouper):
         if len(ax) == 0:
             # all-NaT case
             binner = labels = DatetimeIndex(
-                data=[], freq=self.freq, name=ax.name, dtype=ax.dtype
+                data=[],
+                freq=self.freq,  # pyrefly: ignore[bad-argument-type]
+                name=ax.name,
+                dtype=ax.dtype,
             )
             bins = np.array([], dtype=np.int64)
             binner = binner.insert(0, NaT)
@@ -2749,11 +2755,11 @@ class TimeGrouper(Grouper):
             return binner, np.insert(bins, 0, nat_count), labels
 
         first, last = _get_timestamp_range_edges(
-            ax.min(),  # type: ignore[arg-type]
-            ax.max(),  # type: ignore[arg-type]
-            self.freq,
+            ax.min(),  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
+            ax.max(),  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
+            self.freq,  # pyrefly: ignore[bad-argument-type]
             unit=ax.unit,
-            closed=self.closed,
+            closed=self.closed,  # pyrefly: ignore[bad-argument-type]
             origin=self.origin,
             offset=self.offset,
         )
@@ -2808,7 +2814,7 @@ class TimeGrouper(Grouper):
     ) -> tuple[DatetimeIndex, npt.NDArray[np.int64]]:
         # Some hacks for > daily data, see #1471, #1458, #1483
 
-        rule = _rule_code(self.freq)
+        rule = _rule_code(self.freq)  # pyrefly: ignore[bad-argument-type]
         if rule in ("BME", "ME", "W") or rule.split("-")[0] in (
             "BQE",
             "BYE",
@@ -2864,7 +2870,7 @@ class TimeGrouper(Grouper):
         start, end = ax.min(), ax.max()
 
         if self.closed == "right":
-            end += self.freq  # type: ignore[operator]
+            end += self.freq  # type: ignore[operator]  # pyrefly: ignore[unsupported-operation]
 
         labels = binner = timedelta_range(
             start=start, end=end, freq=self.freq, name=ax.name
@@ -2874,7 +2880,7 @@ class TimeGrouper(Grouper):
         if self.closed == "left":
             end_stamps += self.freq
 
-        bins = ax.searchsorted(end_stamps, side=self.closed)
+        bins = ax.searchsorted(end_stamps, side=self.closed)  # pyrefly: ignore[no-matching-overload]
 
         if self.offset:
             # GH 10530 & 31809
@@ -2932,10 +2938,10 @@ class TimeGrouper(Grouper):
                 binner, bins, labels = _insert_nat_bin(binner, bins, labels, len(ax))
             return binner, bins, labels
 
-        freq_mult = self.freq.n
+        freq_mult = self.freq.n  # pyrefly: ignore[missing-attribute]
 
-        start = ax.min().asfreq(self.freq, how=self.convention)  # type: ignore[attr-defined]
-        end = ax.max().asfreq(self.freq, how="end")  # type: ignore[attr-defined]
+        start = ax.min().asfreq(self.freq, how=self.convention)  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
+        end = ax.max().asfreq(self.freq, how="end")  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
         bin_shift = 0
 
         if isinstance(self.freq, Tick):
@@ -2953,7 +2959,7 @@ class TimeGrouper(Grouper):
 
             # Get offset for bin edge (not label edge) adjustment
             start_offset = Period(start, self.freq) - Period(p_start, self.freq)
-            bin_shift = start_offset.n % freq_mult
+            bin_shift = start_offset.n % freq_mult  # pyrefly: ignore[missing-attribute]
             start = p_start
 
         labels = binner = period_range(
@@ -2975,7 +2981,7 @@ class TimeGrouper(Grouper):
         bins = memb.searchsorted(prng, side="left")
 
         if nat_count > 0:
-            binner, bins, labels = _insert_nat_bin(binner, bins, labels, nat_count)
+            binner, bins, labels = _insert_nat_bin(binner, bins, labels, nat_count)  # pyrefly: ignore[bad-argument-type]
 
         return binner, bins, labels
 
@@ -3175,10 +3181,10 @@ def _insert_nat_bin(
 
     # Incompatible types in assignment (expression has type "Index", variable
     # has type "PeriodIndex")
-    binner = binner.insert(0, NaT)  # type: ignore[assignment]
+    binner = binner.insert(0, NaT)  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
     # Incompatible types in assignment (expression has type "Index", variable
     # has type "PeriodIndex")
-    labels = labels.insert(0, NaT)  # type: ignore[assignment]
+    labels = labels.insert(0, NaT)  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
     return binner, bins, labels
 
 
@@ -3217,7 +3223,7 @@ def _adjust_dates_anchored(
             sub_freq_times += 1
         #  error: Incompatible types in assignment (expression has type
         # "Timestamp | NaTType", variable has type "Timestamp")
-        first = origin_last - sub_freq_times * freq  # type: ignore[assignment]
+        first = origin_last - sub_freq_times * freq  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
         origin_timestamp = first._value
     origin_timestamp += offset._value if offset else 0
 
@@ -3335,4 +3341,4 @@ def _asfreq_compat(index: FreqIndexT, freq) -> FreqIndexT:
         new_index = TimedeltaIndex([], dtype=index.dtype, freq=freq, name=index.name)
     else:  # pragma: no cover
         raise TypeError(type(index))
-    return new_index
+    return new_index  # pyrefly: ignore[bad-return]

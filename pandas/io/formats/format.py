@@ -198,7 +198,7 @@ class SeriesFormatter:
         self._chk_truncate()
 
     def _chk_truncate(self) -> None:
-        self.tr_row_num: int | None
+        self.tr_row_num: int | None  # pyrefly: ignore[implicitly-defined-attribute]
 
         min_rows = self.min_rows
         max_rows = self.max_rows
@@ -207,7 +207,7 @@ class SeriesFormatter:
         is_truncated_vertically = max_rows and (len(self.series) > max_rows)
         series = self.series
         if is_truncated_vertically:
-            max_rows = cast("int", max_rows)
+            max_rows = cast("int", max_rows)  # pyrefly: ignore[redundant-cast]
             if min_rows:
                 # if min_rows is set (not None or 0), set max_rows to minimum
                 # of both
@@ -225,8 +225,8 @@ class SeriesFormatter:
             self.tr_row_num = row_num
         else:
             self.tr_row_num = None
-        self.tr_series = series
-        self.is_truncated_vertically = is_truncated_vertically
+        self.tr_series = series  # pyrefly: ignore[implicitly-defined-attribute]
+        self.is_truncated_vertically = is_truncated_vertically  # pyrefly: ignore[implicitly-defined-attribute]
 
     def _get_footer(self) -> str:
         name = self.series.name
@@ -252,7 +252,7 @@ class SeriesFormatter:
                 footer += ", "
             footer += f"Length: {len(self.series)}"
 
-        if self.dtype is not False and self.dtype is not None:
+        if self.dtype is not False and self.dtype is not None:  # pyrefly: ignore[unnecessary-comparison]
             dtype_name = getattr(self.tr_series.dtype, "name", None)
             if dtype_name:
                 if footer:
@@ -262,7 +262,7 @@ class SeriesFormatter:
         # level infos are added to the end and in a new line, like it is done
         # for Categoricals
         if isinstance(self.tr_series.dtype, CategoricalDtype):
-            level_info = self.tr_series._values._get_repr_footer()
+            level_info = self.tr_series._values._get_repr_footer()  # pyrefly: ignore[missing-attribute]
             if footer:
                 footer += "\n"
             footer += level_info
@@ -323,7 +323,7 @@ class SeriesFormatter:
         if footer:
             result += "\n" + footer
 
-        return str("".join(result))
+        return str("".join(result))  # pyrefly: ignore[unnecessary-type-conversion]
 
 
 def get_dataframe_repr_params() -> dict[str, Any]:
@@ -525,7 +525,7 @@ class DataFrameFormatter:
 
     @property
     def is_truncated(self) -> bool:
-        return bool(self.is_truncated_horizontally or self.is_truncated_vertically)
+        return bool(self.is_truncated_horizontally or self.is_truncated_vertically)  # pyrefly: ignore[unnecessary-type-conversion]
 
     @property
     def is_truncated_horizontally(self) -> bool:
@@ -561,7 +561,7 @@ class DataFrameFormatter:
 
     def _initialize_sparsify(self, sparsify: bool | None) -> bool:
         if sparsify is None:
-            return config["display"]["multi_sparse"]
+            return config["display"]["multi_sparse"]  # pyrefly: ignore[no-any-return-explicit]
         return sparsify
 
     def _initialize_formatters(
@@ -579,14 +579,14 @@ class DataFrameFormatter:
 
     def _initialize_justify(self, justify: str | None) -> str:
         if justify is None:
-            return config["display"]["colheader_justify"]
+            return config["display"]["colheader_justify"]  # pyrefly: ignore[no-any-return-explicit]
         else:
             return justify
 
     def _initialize_columns(self, columns: Axes | None) -> Index:
         if columns is not None:
             cols = ensure_index(columns, tupleize_list=False)
-            self.frame = self.frame[cols]
+            self.frame = self.frame[cols]  # pyrefly: ignore[bad-assignment]
             return cols
         else:
             return self.frame.columns
@@ -661,7 +661,7 @@ class DataFrameFormatter:
 
     def _is_in_terminal(self) -> bool:
         """Check if the output is to be shown in terminal."""
-        return bool(self.max_cols == 0 or self.max_rows == 0)
+        return bool(self.max_cols == 0 or self.max_rows == 0)  # pyrefly: ignore[unnecessary-type-conversion]
 
     def _is_screen_narrow(self, max_width) -> bool:
         return bool(self.max_cols == 0 and len(self.frame.columns) > max_width)
@@ -717,7 +717,7 @@ class DataFrameFormatter:
         else:
             col_num = cast("int", self.max_cols)
             self.tr_frame = self.tr_frame.iloc[:, :col_num]
-        self.tr_col_num: int = col_num
+        self.tr_col_num: int = col_num  # pyrefly: ignore[implicitly-defined-attribute]
 
     def _truncate_vertically(self) -> None:
         """Remove rows, which are not to be displayed.
@@ -735,7 +735,7 @@ class DataFrameFormatter:
         else:
             row_num = cast("int", self.max_rows)
             self.tr_frame = self.tr_frame.iloc[:row_num, :]
-        self.tr_row_num = row_num
+        self.tr_row_num = row_num  # pyrefly: ignore[implicitly-defined-attribute]
 
     def _get_strcols_without_index(self) -> list[list[str]]:
         strcols: list[list[str]] = []
@@ -1078,7 +1078,7 @@ def save_to_buffer(
         fd.write(string)
         if buf is None:
             # error: "WriteBuffer[str]" has no attribute "getvalue"
-            return fd.getvalue()  # type: ignore[attr-defined]
+            return fd.getvalue()  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
         return None
 
 
@@ -1103,9 +1103,9 @@ def _get_buffer(
     if hasattr(buf, "write"):
         # Incompatible types in "yield" (actual type "Union[str, WriteBuffer[str],
         # StringIO]", expected type "Union[WriteBuffer[str], StringIO]")
-        yield buf  # type: ignore[misc]
+        yield buf  # type: ignore[misc]  # pyrefly: ignore[invalid-yield]
     elif isinstance(buf, str):
-        check_parent_directory(str(buf))
+        check_parent_directory(str(buf))  # pyrefly: ignore[unnecessary-type-conversion]
         with open(buf, "w", encoding=encoding, newline="") as f:
             # GH#30034 open instead of codecs.open prevents a file leak
             #  if we have an invalid encoding argument.
@@ -1214,9 +1214,9 @@ def format_array(
             float_format = _unbox_argument(float_format, values)
 
     fmt_obj = fmt_klass(
-        values,
+        values,  # pyrefly: ignore[bad-argument-type]
         digits=digits,
-        na_rep=na_rep,
+        na_rep=na_rep,  # pyrefly: ignore[bad-argument-type]
         float_format=float_format,
         formatter=formatter,
         space=space,
@@ -1414,13 +1414,13 @@ class FloatArrayFormatter(_GenericArrayFormatter):
         # because str(0.0) = '0.0' while '%g' % 0.0 = '0'
         if float_format:
 
-            def base_formatter(v):  # pyright: ignore[reportRedeclaration]
+            def base_formatter(v):
                 assert float_format is not None  # for mypy
                 # error: "str" not callable
                 # error: Unexpected keyword argument "value" for "__call__" of
                 # "EngFormatter"
                 return (
-                    float_format(value=v)  # type: ignore[operator,call-arg]
+                    float_format(value=v)  # type: ignore[operator,call-arg]  # pyrefly: ignore[missing-argument, not-callable, unexpected-keyword]
                     if notna(v)
                     else self.na_rep
                 )
@@ -1614,7 +1614,7 @@ class _IntArrayFormatter(_GenericArrayFormatter):
 
 
 class _Datetime64Formatter(_GenericArrayFormatter):
-    values: DatetimeArray
+    values: DatetimeArray  # pyrefly: ignore[bad-override-mutable-attribute, uninitialized-instance-variable]
 
     def __init__(
         self,
@@ -1635,11 +1635,11 @@ class _Datetime64Formatter(_GenericArrayFormatter):
         fmt_values = values._format_native_types(
             na_rep=self.na_rep, date_format=self.date_format
         )
-        return fmt_values.tolist()
+        return fmt_values.tolist()  # pyrefly: ignore[no-any-return-explicit]
 
 
 class _ExtensionArrayFormatter(_GenericArrayFormatter):
-    values: ExtensionArray
+    values: ExtensionArray  # pyrefly: ignore[bad-override-mutable-attribute, uninitialized-instance-variable]
 
     def _format_strings(self) -> list[str]:
         values = self.values
@@ -1864,7 +1864,7 @@ def get_format_datetime64(
 
 
 class _Timedelta64Formatter(_GenericArrayFormatter):
-    values: TimedeltaArray
+    values: TimedeltaArray  # pyrefly: ignore[bad-override-mutable-attribute, uninitialized-instance-variable]
 
     def __init__(
         self,
@@ -1912,7 +1912,7 @@ def get_format_timedelta64(
             x = Timedelta(x)
 
         # Timedelta._repr_base uses string formatting (faster than strftime)
-        result = x._repr_base(format=format)
+        result = x._repr_base(format=format)  # pyrefly: ignore[missing-attribute]
         if box:
             result = f"'{result}'"
         return result
@@ -2128,7 +2128,7 @@ class EngFormatter:
             dnum = -dnum
 
         if dnum != 0:
-            pow10 = Decimal(int(math.floor(dnum.log10() / 3) * 3))
+            pow10 = Decimal(int(math.floor(dnum.log10() / 3) * 3))  # pyrefly: ignore[unnecessary-type-conversion]
         else:
             pow10 = Decimal(0)
 
@@ -2266,5 +2266,5 @@ def buffer_put_lines(buf: WriteBuffer[str], lines: list[str]) -> None:
         The lines to append.
     """
     if any(isinstance(x, str) for x in lines):
-        lines = [str(x) for x in lines]
+        lines = [str(x) for x in lines]  # pyrefly: ignore[unnecessary-type-conversion]
     buf.write("\n".join(lines))

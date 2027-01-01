@@ -120,14 +120,14 @@ class PandasExtensionDtype(ExtensionDtype):
     THIS IS NOT A REAL NUMPY DTYPE
     """
 
-    type: Any
-    kind: Any
+    type: Any  # pyrefly: ignore[uninitialized-instance-variable]
+    kind: Any  # pyrefly: ignore[uninitialized-instance-variable]
     # The Any type annotations above are here only because mypy seems to have a
     # problem dealing with multiple inheritance from PandasExtensionDtype
     # and ExtensionDtype's @properties in the subclasses below. The kind and
     # type variables in those subclasses are explicitly typed below.
     subdtype: DtypeObj | None = None
-    str: str_type
+    str: str_type  # pyrefly: ignore[uninitialized-instance-variable]
     num = 100
     shape: tuple[int, ...] = ()
     itemsize = 8
@@ -152,7 +152,7 @@ class PandasExtensionDtype(ExtensionDtype):
     @classmethod
     def reset_cache(cls) -> None:
         """clear the cache"""
-        cls._cache_dtypes = {}
+        cls._cache_dtypes = {}  # pyrefly: ignore[instance-var-assign]
 
 
 class CategoricalDtypeType(type):
@@ -223,7 +223,7 @@ class CategoricalDtype(PandasExtensionDtype, ExtensionDtype):
 
     # TODO: Document public vs. private API
     name = "category"
-    type: type[CategoricalDtypeType] = CategoricalDtypeType
+    type: type[CategoricalDtypeType] = CategoricalDtypeType  # pyrefly: ignore[invalid-annotation]
     kind: str_type = "O"
     str = "|O08"
     base = np.dtype("O")
@@ -329,7 +329,7 @@ class CategoricalDtype(PandasExtensionDtype, ExtensionDtype):
                 if dtype == "category":
                     if ordered is None and cls.is_dtype(values):
                         # GH#49309 preserve orderedness
-                        ordered = values.dtype.ordered
+                        ordered = values.dtype.ordered  # pyrefly: ignore[missing-attribute]
 
                     dtype = CategoricalDtype(categories, ordered)
                 else:
@@ -343,8 +343,10 @@ class CategoricalDtype(PandasExtensionDtype, ExtensionDtype):
         elif cls.is_dtype(values):
             # If no "dtype" was passed, use the one from "values", but honor
             # the "ordered" and "categories" arguments
-            dtype = values.dtype._from_categorical_dtype(
-                values.dtype, categories, ordered
+            dtype = values.dtype._from_categorical_dtype(  # pyrefly: ignore[missing-attribute]
+                values.dtype,  # pyrefly: ignore[missing-attribute]
+                categories,
+                ordered,
             )
         else:
             # If dtype=None and values is not categorical, create a new dtype.
@@ -392,8 +394,8 @@ class CategoricalDtype(PandasExtensionDtype, ExtensionDtype):
         if categories is not None:
             categories = self.validate_categories(categories, fastpath=fastpath)
 
-        self._categories = categories
-        self._ordered = ordered
+        self._categories = categories  # pyrefly: ignore[implicitly-defined-attribute]
+        self._ordered = ordered  # pyrefly: ignore[implicitly-defined-attribute]
 
     def __setstate__(self, state: MutableMapping[str_type, Any]) -> None:
         # for pickle compat. __get_state__ is defined in the
@@ -411,7 +413,7 @@ class CategoricalDtype(PandasExtensionDtype, ExtensionDtype):
             else:
                 return -2
         # We *do* want to include the real self.ordered here
-        return int(self._hash_categories)
+        return int(self._hash_categories)  # pyrefly: ignore[unnecessary-type-conversion]
 
     def __eq__(self, other: object) -> bool:
         """
@@ -523,7 +525,7 @@ class CategoricalDtype(PandasExtensionDtype, ExtensionDtype):
         else:
             cat_array = cat_array.reshape(1, len(cat_array))
         combined_hashed = combine_hash_arrays(iter(cat_array), num_items=len(cat_array))
-        return np.bitwise_xor.reduce(combined_hashed)
+        return np.bitwise_xor.reduce(combined_hashed)  # pyrefly: ignore[no-any-return-explicit]
 
     def construct_array_type(self) -> type_t[Categorical]:
         """
@@ -650,7 +652,7 @@ class CategoricalDtype(PandasExtensionDtype, ExtensionDtype):
         >>> cat_type.categories
         Index(['a', 'b'], dtype='str')
         """
-        return self._categories
+        return self._categories  # pyrefly: ignore[bad-return]
 
     @property
     def ordered(self) -> Ordered:
@@ -763,7 +765,7 @@ class DatetimeTZDtype(PandasExtensionDtype):
     datetime64[ns, Europe/Paris]
     """
 
-    type: type[Timestamp] = Timestamp
+    type: type[Timestamp] = Timestamp  # pyrefly: ignore[invalid-annotation]
     kind: str_type = "M"
     num = 101
     _metadata = ("unit", "tz")
@@ -777,12 +779,12 @@ class DatetimeTZDtype(PandasExtensionDtype):
         return NaT
 
     @cache_readonly
-    def base(self) -> DtypeObj:  # type: ignore[override]
+    def base(self) -> DtypeObj:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         return np.dtype(f"M8[{self.unit}]")
 
     # error: Signature of "str" incompatible with supertype "PandasExtensionDtype"
     @cache_readonly
-    def str(self) -> str:  # type: ignore[override]
+    def str(self) -> str:  # type: ignore[override]  # pyrefly: ignore[bad-override, not-a-type]
         return f"|M8[{self.unit}]"
 
     def __init__(self, unit: TimeUnit | DatetimeTZDtype = "ns", tz=None) -> None:
@@ -808,7 +810,7 @@ class DatetimeTZDtype(PandasExtensionDtype):
 
         if tz:
             tz = timezones.maybe_get_tz(tz)
-            tz = timezones.tz_standardize(tz)
+            tz = timezones.tz_standardize(tz)  # pyrefly: ignore[bad-argument-type]
         elif tz is not None:
             raise zoneinfo.ZoneInfoNotFoundError(tz)
         if tz is None:
@@ -981,7 +983,7 @@ class DatetimeTZDtype(PandasExtensionDtype):
 
     def _get_common_dtype(self, dtypes: list[DtypeObj]) -> DtypeObj | None:
         if all(isinstance(t, DatetimeTZDtype) and t.tz == self.tz for t in dtypes):
-            np_dtype = np.max(
+            np_dtype = np.max(  # pyrefly: ignore[no-matching-overload]
                 [cast("DatetimeTZDtype", t).base for t in [self, *dtypes]]
             )
             unit = np.datetime_data(np_dtype)[0]
@@ -1034,7 +1036,7 @@ class PeriodDtype(PeriodDtypeBase, PandasExtensionDtype):
     period[M]
     """
 
-    type: type[Period] = Period
+    type: type[Period] = Period  # pyrefly: ignore[invalid-annotation]
     kind: str_type = "O"
     str = "|O08"
     base = np.dtype("O")
@@ -1044,13 +1046,13 @@ class PeriodDtype(PeriodDtypeBase, PandasExtensionDtype):
     # error: Incompatible types in assignment (expression has type
     # "Dict[int, PandasExtensionDtype]", base class "PandasExtensionDtype"
     # defined the type as "Dict[str, PandasExtensionDtype]")  [assignment]
-    _cache_dtypes: dict[BaseOffset, int] = {}  # type: ignore[assignment]
+    _cache_dtypes: dict[BaseOffset, int] = {}  # type: ignore[assignment]  # pyrefly: ignore[bad-override]
     __hash__ = PeriodDtypeBase.__hash__
     _freq: BaseOffset
     _supports_2d = True
     _can_fast_transpose = True
 
-    def __new__(cls, freq) -> PeriodDtype:  # noqa: PYI034
+    def __new__(cls, freq) -> PeriodDtype:  # noqa: PYI034  # pyrefly: ignore[missing-super-call]
         """
         Parameters
         ----------
@@ -1078,7 +1080,7 @@ class PeriodDtype(PeriodDtypeBase, PandasExtensionDtype):
         try:
             dtype_code = cls._cache_dtypes[freq]
         except KeyError:
-            dtype_code = freq._period_dtype_code
+            dtype_code = freq._period_dtype_code  # pyrefly: ignore[missing-attribute]
             cls._cache_dtypes[freq] = dtype_code
         u = PeriodDtypeBase.__new__(cls, dtype_code, freq.n)
         u._freq = freq
@@ -1224,7 +1226,7 @@ class PeriodDtype(PeriodDtypeBase, PandasExtensionDtype):
             parr = PeriodArray(data.copy(), dtype=self, copy=False)
             # error: Invalid index type "ndarray[Any, dtype[bool_]]" for "PeriodArray";
             # expected type "Union[int, Sequence[int], Sequence[bool], slice]"
-            parr[~mask] = NaT  # type: ignore[index]
+            parr[~mask] = NaT  # type: ignore[index]  # pyrefly: ignore[unsupported-operation]
             results.append(parr)
 
         if not results:
@@ -1330,7 +1332,7 @@ class IntervalDtype(PandasExtensionDtype):
                                     "'closed' keyword does not match value "
                                     "specified in dtype string"
                                 )
-                        closed = gd["closed"]  # type: ignore[assignment]
+                        closed = gd["closed"]  # type: ignore[assignment]  # pyrefly: ignore[bad-assignment]
 
             try:
                 subtype = pandas_dtype(subtype)
@@ -1343,7 +1345,7 @@ class IntervalDtype(PandasExtensionDtype):
                     "for IntervalDtype"
                 )
                 raise TypeError(msg)
-            self._subtype = subtype
+            self._subtype = subtype  # pyrefly: ignore[bad-assignment]
             self._closed = closed
 
     @cache_readonly
@@ -1360,7 +1362,7 @@ class IntervalDtype(PandasExtensionDtype):
 
     @property
     def closed(self) -> IntervalClosedType:
-        return self._closed  # type: ignore[return-value]
+        return self._closed  # type: ignore[return-value]  # pyrefly: ignore[bad-return]
 
     @property
     def subtype(self):
@@ -1382,7 +1384,7 @@ class IntervalDtype(PandasExtensionDtype):
         """
         return self._subtype
 
-    def construct_array_type(self) -> type[IntervalArray]:
+    def construct_array_type(self) -> type[IntervalArray]:  # pyrefly: ignore[not-a-type]
         """
         Return the array type associated with this dtype.
 
@@ -1417,7 +1419,7 @@ class IntervalDtype(PandasExtensionDtype):
         raise TypeError(msg)
 
     @property
-    def type(self) -> type[Interval[Any]]:
+    def type(self) -> type[Interval[Any]]:  # pyrefly: ignore[bad-override, not-a-type]
         return Interval
 
     def __str__(self) -> str_type:
@@ -1489,7 +1491,7 @@ class IntervalDtype(PandasExtensionDtype):
         def _convert(values: pyarrow.Array):
             if subtype_is_numpy:
                 return np.asarray(values, dtype=self.subtype)
-            return self.subtype.__from_arrow__(values)
+            return self.subtype.__from_arrow__(values)  # pyrefly: ignore[missing-attribute]
 
         results = []
         for arr in chunks:
@@ -1514,7 +1516,7 @@ class IntervalDtype(PandasExtensionDtype):
 
         from pandas.core.dtypes.cast import find_common_type
 
-        common = find_common_type([cast("IntervalDtype", x).subtype for x in dtypes])
+        common = find_common_type([cast("IntervalDtype", x).subtype for x in dtypes])  # pyrefly: ignore[no-matching-overload]
         if common == object:
             return np.dtype(object)
         return IntervalDtype(common, closed=closed)
@@ -1571,7 +1573,7 @@ class NumpyEADtype(ExtensionDtype):
         return self._dtype.name
 
     @property
-    def type(self) -> type[np.generic]:
+    def type(self) -> type[np.generic]:  # pyrefly: ignore[not-a-type]
         """
         The type object used to instantiate a scalar of this NumPy data-type.
         """
@@ -1638,7 +1640,7 @@ class NumpyEADtype(ExtensionDtype):
 
         common_dtype = find_common_type(dtypes)
         # error: Argument 1 to "NumpyEADtype" has incompatible type
-        return NumpyEADtype(common_dtype)  # type: ignore[arg-type]
+        return NumpyEADtype(common_dtype)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
 
 
 class BaseMaskedDtype(ExtensionDtype):
@@ -1647,8 +1649,8 @@ class BaseMaskedDtype(ExtensionDtype):
     """
 
     base: DtypeObj | None = None
-    type: type
-    _internal_fill_value: Scalar
+    type: type  # pyrefly: ignore[uninitialized-instance-variable]
+    _internal_fill_value: Scalar  # pyrefly: ignore[uninitialized-instance-variable]
 
     @property
     def _truthy_value(self):
@@ -1939,7 +1941,7 @@ class SparseDtype(ExtensionDtype):
 
         # GH#23124 require fill_value and subtype to match
         val = self._fill_value
-        if isna(val):
+        if isna(val):  # pyrefly: ignore[invalid-argument]
             if not is_valid_na_for_dtype(val, self.subtype):
                 raise ValueError(
                     # GH#53043
@@ -1959,7 +1961,7 @@ class SparseDtype(ExtensionDtype):
     def _is_na_fill_value(self) -> bool:
         from pandas import isna
 
-        return isna(self.fill_value)
+        return isna(self.fill_value)  # pyrefly: ignore[bad-return]
 
     @property
     def _is_numeric(self) -> bool:
@@ -2351,7 +2353,7 @@ class ArrowDtype(StorageExtensionDtype):
         raise NotImplementedError(pa_type)
 
     @property
-    def name(self) -> str:  # type: ignore[override]
+    def name(self) -> str:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         """
         A string identifying the data type.
         """
@@ -2516,7 +2518,7 @@ class ArrowDtype(StorageExtensionDtype):
         """
         # TODO: pa.types.is_boolean?
         return (
-            pa.types.is_integer(self.pyarrow_dtype)
+            pa.types.is_integer(self.pyarrow_dtype)  # pyrefly: ignore[no-any-return-implicit]
             or pa.types.is_floating(self.pyarrow_dtype)
             or pa.types.is_decimal(self.pyarrow_dtype)
         )
@@ -2526,7 +2528,7 @@ class ArrowDtype(StorageExtensionDtype):
         """
         Whether this dtype should be considered boolean.
         """
-        return pa.types.is_boolean(self.pyarrow_dtype)
+        return pa.types.is_boolean(self.pyarrow_dtype)  # pyrefly: ignore[no-any-return-implicit]
 
     def _get_common_dtype(self, dtypes: list[DtypeObj]) -> DtypeObj | None:
         # We unwrap any masked dtypes, find the common dtype we would use

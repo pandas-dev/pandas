@@ -227,7 +227,7 @@ UInt64Dtype()
 @set_module("pandas")
 class Int8Dtype(IntegerDtype):
     type = np.int8
-    name: ClassVar[str] = "Int8"
+    name: ClassVar[str] = "Int8"  # pyrefly: ignore[bad-override]
     __doc__ = _dtype_docstring.format(dtype="int8")
 
 
@@ -235,7 +235,7 @@ class Int8Dtype(IntegerDtype):
 @set_module("pandas")
 class Int16Dtype(IntegerDtype):
     type = np.int16
-    name: ClassVar[str] = "Int16"
+    name: ClassVar[str] = "Int16"  # pyrefly: ignore[bad-override]
     __doc__ = _dtype_docstring.format(dtype="int16")
 
 
@@ -243,7 +243,7 @@ class Int16Dtype(IntegerDtype):
 @set_module("pandas")
 class Int32Dtype(IntegerDtype):
     type = np.int32
-    name: ClassVar[str] = "Int32"
+    name: ClassVar[str] = "Int32"  # pyrefly: ignore[bad-override]
     __doc__ = _dtype_docstring.format(dtype="int32")
 
 
@@ -251,7 +251,7 @@ class Int32Dtype(IntegerDtype):
 @set_module("pandas")
 class Int64Dtype(IntegerDtype):
     type = np.int64
-    name: ClassVar[str] = "Int64"
+    name: ClassVar[str] = "Int64"  # pyrefly: ignore[bad-override]
     __doc__ = _dtype_docstring.format(dtype="int64")
 
 
@@ -259,7 +259,7 @@ class Int64Dtype(IntegerDtype):
 @set_module("pandas")
 class UInt8Dtype(IntegerDtype):
     type = np.uint8
-    name: ClassVar[str] = "UInt8"
+    name: ClassVar[str] = "UInt8"  # pyrefly: ignore[bad-override]
     __doc__ = _dtype_docstring.format(dtype="uint8")
 
 
@@ -267,7 +267,7 @@ class UInt8Dtype(IntegerDtype):
 @set_module("pandas")
 class UInt16Dtype(IntegerDtype):
     type = np.uint16
-    name: ClassVar[str] = "UInt16"
+    name: ClassVar[str] = "UInt16"  # pyrefly: ignore[bad-override]
     __doc__ = _dtype_docstring.format(dtype="uint16")
 
 
@@ -275,7 +275,7 @@ class UInt16Dtype(IntegerDtype):
 @set_module("pandas")
 class UInt32Dtype(IntegerDtype):
     type = np.uint32
-    name: ClassVar[str] = "UInt32"
+    name: ClassVar[str] = "UInt32"  # pyrefly: ignore[bad-override]
     __doc__ = _dtype_docstring.format(dtype="uint32")
 
 
@@ -283,7 +283,7 @@ class UInt32Dtype(IntegerDtype):
 @set_module("pandas")
 class UInt64Dtype(IntegerDtype):
     type = np.uint64
-    name: ClassVar[str] = "UInt64"
+    name: ClassVar[str] = "UInt64"  # pyrefly: ignore[bad-override]
     __doc__ = _dtype_docstring.format(dtype="uint64")
 
 

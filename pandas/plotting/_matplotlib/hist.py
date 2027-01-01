@@ -62,7 +62,7 @@ class HistPlot(LinePlot):
     def _kind(self) -> Literal["hist", "kde"]:
         return "hist"
 
-    def __init__(
+    def __init__(  # pyrefly: ignore[missing-super-call]
         self,
         data,
         bins: int | str | np.ndarray | list[np.ndarray] = 10,
@@ -106,7 +106,7 @@ class HistPlot(LinePlot):
                 bins = self._calculate_bins(self.data, bins)
         # error: Item "int" of "int | ndarray[...] | list[ndarray[...]]" has no
         # attribute "__iter__" (not iterable)
-        elif self.by is not None and not any(is_list_like(edges) for edges in bins):  # type: ignore[union-attr]
+        elif self.by is not None and not any(is_list_like(edges) for edges in bins):  # type: ignore[union-attr]  # pyrefly: ignore[not-iterable]
             # explicit bin edges are shared by every group
             bins = [np.asarray(bins)] * len(self._grouped)
         return bins
@@ -131,14 +131,14 @@ class HistPlot(LinePlot):
         nd_values = data._get_numeric_data()
         values = nd_values.values
         if nd_values.ndim == 2:
-            values = values.reshape(-1)
+            values = values.reshape(-1)  # pyrefly: ignore[missing-attribute]
         values = values[~isna(values)]
 
         return np.histogram_bin_edges(values, bins=bins, range=self._bin_range)
 
     # error: Signature of "_plot" incompatible with supertype "LinePlot"
     @classmethod
-    def _plot(  # type: ignore[override]
+    def _plot(  # type: ignore[override]  # pyrefly: ignore[bad-override-param-name]
         cls,
         ax: Axes,
         y: np.ndarray | list[np.ndarray],
@@ -225,7 +225,7 @@ class HistPlot(LinePlot):
                 ax.set_title(pprint_thing(label))
 
             # error: Value of type "Polygon" is not indexable
-            self._append_legend_handles_labels(artists[0], label)  # type: ignore[index,arg-type]
+            self._append_legend_handles_labels(artists[0], label)  # type: ignore[index,arg-type]  # pyrefly: ignore[bad-argument-type, bad-index]
 
     def _make_plot_keywords(self, kwds: dict[str, Any], y: np.ndarray) -> None:
         """merge BoxPlot/KdePlot properties to passed kwds"""
@@ -256,13 +256,13 @@ class HistPlot(LinePlot):
             # error: Argument 1 to "set_xlabel" of "_AxesBase" has incompatible
             # type "Hashable"; expected "str"
             ax.set_xlabel(
-                "Frequency" if self.xlabel is None else self.xlabel  # type: ignore[arg-type]
+                "Frequency" if self.xlabel is None else self.xlabel  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             )
-            ax.set_ylabel(self.ylabel)  # type: ignore[arg-type]
+            ax.set_ylabel(self.ylabel)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
         else:
-            ax.set_xlabel(self.xlabel)  # type: ignore[arg-type]
+            ax.set_xlabel(self.xlabel)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             ax.set_ylabel(
-                "Frequency" if self.ylabel is None else self.ylabel  # type: ignore[arg-type]
+                "Frequency" if self.ylabel is None else self.ylabel  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             )
 
     @property
@@ -282,7 +282,7 @@ class KdePlot(HistPlot):
     def orientation(self) -> Literal["vertical"]:
         return "vertical"
 
-    def __init__(
+    def __init__(  # pyrefly: ignore[missing-super-call]
         self, data, bw_method=None, ind=None, *, weights=None, **kwargs
     ) -> None:
         # Do not call LinePlot.__init__ which may fill nan
@@ -312,7 +312,7 @@ class KdePlot(HistPlot):
 
     @classmethod
     # error: Signature of "_plot" incompatible with supertype "MPLPlot"
-    def _plot(  # type: ignore[override]
+    def _plot(  # type: ignore[override]  # pyrefly: ignore[bad-override]
         cls,
         ax: Axes,
         y: np.ndarray,
@@ -326,10 +326,10 @@ class KdePlot(HistPlot):
     ):
         from scipy.stats import gaussian_kde
 
-        y = remove_na_arraylike(y)  # pyright: ignore[reportAssignmentType]
+        y = remove_na_arraylike(y)
         gkde = gaussian_kde(y, bw_method=bw_method, weights=weights)
 
-        # gaussian_kde.evaluate(None) raises TypeError, so pyright requires this check
+        # gaussian_kde.evaluate(None) raises TypeError
         assert ind is not None
         y = gkde.evaluate(ind)
         lines = MPLPlot._plot(ax, ind, y, style=style, **kwds)
@@ -387,7 +387,7 @@ def _grouped_plot(
         if numeric_only and isinstance(group, ABCDataFrame):
             group = group._get_numeric_data()
         if weights is not None:
-            kwargs["weights"] = weights[group_ids == i]
+            kwargs["weights"] = weights[group_ids == i]  # pyrefly: ignore[unbound-name]
         plotf(group, ax, **kwargs)
         ax.set_title(pprint_thing(key))
 
@@ -625,7 +625,7 @@ def hist_frame(
     if column is not None:
         if not isinstance(column, (list, np.ndarray, ABCIndex)):
             column = [column]
-        data = data[column]
+        data = data[column]  # pyrefly: ignore[bad-assignment]
     # GH32590
     data = data.select_dtypes(
         include=(np.number, "datetime64", DatetimeTZDtype), exclude="timedelta"

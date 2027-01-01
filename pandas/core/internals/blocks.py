@@ -153,10 +153,10 @@ class Block(PandasObject, libinternals.Block):
     Index-ignorant; let the container take care of that
     """
 
-    values: np.ndarray | ExtensionArray
-    ndim: int
-    refs: BlockValuesRefs
-    __init__: Callable[..., None]
+    values: np.ndarray | ExtensionArray  # pyrefly: ignore[uninitialized-instance-variable]
+    ndim: int  # pyrefly: ignore[uninitialized-instance-variable]
+    refs: BlockValuesRefs  # pyrefly: ignore[uninitialized-instance-variable]
+    __init__: Callable[..., None]  # pyrefly: ignore[uninitialized-instance-variable]
 
     __slots__ = ()
     is_numeric = False
@@ -527,7 +527,7 @@ class Block(PandasObject, libinternals.Block):
             # avoid doing .ravel as that might make a copy
             values = values[0]
 
-        res_values = lib.maybe_convert_objects(
+        res_values = lib.maybe_convert_objects(  # pyrefly: ignore[no-matching-overload]
             values,  # type: ignore[arg-type]
             convert_non_numeric=True,
         )
@@ -623,7 +623,7 @@ class Block(PandasObject, libinternals.Block):
         if squeeze and values.ndim == 2 and is_1d_only_ea_dtype(dtype):
             if values.shape[0] != 1:
                 raise ValueError("Can not squeeze with more than one column.")
-            values = values[0, :]  # type: ignore[call-overload]
+            values = values[0, :]  # type: ignore[call-overload]  # pyrefly: ignore[bad-index]
 
         new_values = astype_array_safe(values, dtype, errors=errors)
 
@@ -755,7 +755,7 @@ class Block(PandasObject, libinternals.Block):
             for i, nb in enumerate(self._split()):
                 blocks.extend(
                     type(self).replace(
-                        nb,
+                        nb,  # pyrefly: ignore[bad-argument-type]
                         to_replace=to_replace,
                         value=value,
                         inplace=True,
@@ -955,7 +955,7 @@ class Block(PandasObject, libinternals.Block):
             if id(ret_blk) not in ids:
                 refs.add_reference(ret_blk)
                 ids.add(id(ret_blk))
-        return rb
+        return rb  # pyrefly: ignore[bad-return]
 
     @final
     def _replace_coerce(
@@ -1063,7 +1063,7 @@ class Block(PandasObject, libinternals.Block):
         # Invalid index type "Union[int, Tuple[int, int], Tuple[slice, int]]"
         # for "Union[ndarray[Any, Any], ExtensionArray]"; expected type
         # "Union[int, integer[Any]]"
-        return self.values[i]  # type: ignore[index]
+        return self.values[i]  # type: ignore[index]  # pyrefly: ignore[bad-index]
 
     def _slice(
         self, slicer: slice | npt.NDArray[np.bool_] | npt.NDArray[np.intp]
@@ -1316,7 +1316,7 @@ class Block(PandasObject, libinternals.Block):
                     n = new
                     if is_array:
                         # we have a different value per-column
-                        n = new[:, i : i + 1]
+                        n = new[:, i : i + 1]  # pyrefly: ignore[bad-index]
 
                     submask = orig_mask[:, i : i + 1]
                     rbs = nb.putmask(submask, n)
@@ -1389,7 +1389,7 @@ class Block(PandasObject, libinternals.Block):
 
         else:
             other = casted
-            alt = setitem_datetimelike_compat(values, icond.sum(), other)  # type: ignore[arg-type]
+            alt = setitem_datetimelike_compat(values, icond.sum(), other)  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
             if isinstance(other, tuple) and values.dtype == _dtype_obj:
                 # GH#37681 np.where/np.putmask unpack tuples, so wrap in an
                 #  object array to ensure the tuple is treated as a scalar.
@@ -1607,7 +1607,7 @@ class Block(PandasObject, libinternals.Block):
             # error: Argument 1 to "np_can_hold_element" has incompatible type
             # "Union[dtype[Any], ExtensionDtype]"; expected "dtype[Any]"
             casted = np_can_hold_element(
-                self.dtype,  # type: ignore[arg-type]
+                self.dtype,  # type: ignore[arg-type]  # pyrefly: ignore[bad-argument-type]
                 fill_value,
             )
         except LossySetitemError:
@@ -1736,7 +1736,7 @@ class Block(PandasObject, libinternals.Block):
             else:
                 # No overload variant of "__getitem__" of "ExtensionArray" matches
                 # argument type "Tuple[slice, slice]"
-                values = self.values[previous_loc + 1 : idx, :]  # type: ignore[call-overload]
+                values = self.values[previous_loc + 1 : idx, :]  # type: ignore[call-overload]  # pyrefly: ignore[bad-index]
                 locs = mgr_locs_arr[previous_loc + 1 : idx]
                 nb = type(self)(
                     values, placement=BlockPlacement(locs), ndim=self.ndim, refs=refs
@@ -1772,7 +1772,7 @@ class EABackedBlock(Block):
     Mixin for Block subclasses backed by ExtensionArray.
     """
 
-    values: ExtensionArray
+    values: ExtensionArray  # pyrefly: ignore[bad-override-mutable-attribute, uninitialized-instance-variable]
 
     @final
     def shift(self, periods: int, fill_value: Any = None) -> list[Block]:
@@ -2088,7 +2088,7 @@ class ExtensionBlock(EABackedBlock):
     ExtensionArrays are limited to 1-D.
     """
 
-    values: ExtensionArray
+    values: ExtensionArray  # pyrefly: ignore[uninitialized-instance-variable]
 
     def fillna(
         self,
@@ -2140,7 +2140,7 @@ class ExtensionBlock(EABackedBlock):
             return (len(self.values),)
         return len(self._mgr_locs), len(self.values)
 
-    def iget(self, i: int | tuple[int, int] | tuple[slice, int]):
+    def iget(self, i: int | tuple[int, int] | tuple[slice, int]):  # pyrefly: ignore[bad-override]
         # In the case where we have a tuple[slice, int], the slice will always
         #  be slice(None)
         # We _could_ make the annotation more specific, but mypy would
@@ -2192,7 +2192,7 @@ class ExtensionBlock(EABackedBlock):
                 assert arg.shape[1] == 1
                 # error: No overload variant of "__getitem__" of "ExtensionArray"
                 # matches argument type "Tuple[slice, int]"
-                arg = arg[:, 0]  # type: ignore[call-overload]
+                arg = arg[:, 0]  # type: ignore[call-overload]  # pyrefly: ignore[bad-index]
         elif isinstance(arg, ABCDataFrame):
             # 2022-01-06 only reached for setitem
             # TODO: should we avoid getting here with DataFrame?
@@ -2263,7 +2263,7 @@ class ExtensionBlock(EABackedBlock):
 
     # error: Cannot override writeable attribute with read-only property
     @cache_readonly
-    def is_numeric(self) -> bool:  # type: ignore[override]
+    def is_numeric(self) -> bool:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         return self.values.dtype._is_numeric
 
     def _slice(
@@ -2316,7 +2316,7 @@ class ExtensionBlock(EABackedBlock):
         new_values = self.values[slicer]
         return type(self)(new_values, self._mgr_locs, ndim=self.ndim, refs=self.refs)
 
-    def _unstack(
+    def _unstack(  # pyrefly: ignore[bad-override]
         self,
         unstacker,
         fill_value,
@@ -2351,7 +2351,7 @@ class ExtensionBlock(EABackedBlock):
 
 
 class NumpyBlock(Block):
-    values: np.ndarray
+    values: np.ndarray  # pyrefly: ignore[bad-override-mutable-attribute, uninitialized-instance-variable]
     __slots__ = ()
 
     @property
@@ -2369,7 +2369,7 @@ class NumpyBlock(Block):
         return self.values
 
     @cache_readonly
-    def is_numeric(self) -> bool:  # type: ignore[override]
+    def is_numeric(self) -> bool:  # type: ignore[override]  # pyrefly: ignore[bad-override]
         dtype = self.values.dtype
         kind = dtype.kind
 
@@ -2381,7 +2381,7 @@ class NDArrayBackedExtensionBlock(EABackedBlock):
     Block backed by an NDArrayBackedExtensionArray
     """
 
-    values: NDArrayBackedExtensionArray
+    values: NDArrayBackedExtensionArray  # pyrefly: ignore[bad-override-mutable-attribute, uninitialized-instance-variable]
 
     @property
     def is_view(self) -> bool:
@@ -2403,7 +2403,7 @@ class DatetimeLikeBlock(NDArrayBackedExtensionBlock):
 
     __slots__ = ()
     is_numeric = False
-    values: DatetimeArray | TimedeltaArray
+    values: DatetimeArray | TimedeltaArray  # pyrefly: ignore[bad-override-mutable-attribute, uninitialized-instance-variable]
 
 
 def _unbroadcastable_shape(values: ArrayLike, indexer, value) -> bool:
@@ -2424,7 +2424,7 @@ def _unbroadcastable_shape(values: ArrayLike, indexer, value) -> bool:
     while len(value_shape) > len(target_shape) and value_shape[0] == 1:
         value_shape = value_shape[1:]
     try:
-        return np.broadcast_shapes(target_shape, value_shape) != target_shape
+        return np.broadcast_shapes(target_shape, value_shape) != target_shape  # pyrefly: ignore[no-any-return-explicit]
     except ValueError:
         return True
 

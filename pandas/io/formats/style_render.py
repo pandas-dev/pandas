@@ -230,7 +230,7 @@ class StylerRenderer:
         """
         d = self._render(sparse_index, sparse_columns, max_rows, max_cols, "&nbsp;")
         d.update(kwargs)
-        return self.template_html.render(
+        return self.template_html.render(  # pyrefly: ignore[no-any-return-explicit]
             **d,
             html_table_tpl=self.template_html_table,
             html_style_tpl=self.template_html_style,
@@ -250,7 +250,7 @@ class StylerRenderer:
         self.template_latex.globals["parse_cell"] = _parse_latex_cell_styles
         self.template_latex.globals["parse_header"] = _parse_latex_header_span
         d.update(kwargs)
-        return self.template_latex.render(**d)
+        return self.template_latex.render(**d)  # pyrefly: ignore[no-any-return-explicit]
 
     def _render_typst(
         self,
@@ -292,7 +292,7 @@ class StylerRenderer:
             for row in d["body"]
         ]
         d.update(kwargs)
-        return self.template_typst.render(**d)
+        return self.template_typst.render(**d)  # pyrefly: ignore[no-any-return-explicit]
 
     def _render_string(
         self,
@@ -307,7 +307,7 @@ class StylerRenderer:
         """
         d = self._render(sparse_index, sparse_columns, max_rows, max_cols)
         d.update(kwargs)
-        return self.template_string.render(**d)
+        return self.template_string.render(**d)  # pyrefly: ignore[no-any-return-explicit]
 
     def _compute(self):
         """
@@ -393,7 +393,7 @@ class StylerRenderer:
         else:
             max_rows, max_cols = len(self.data.index), len(self.data.columns)
 
-        self.cellstyle_map_columns: defaultdict[tuple[CSSPair, ...], list[str]] = (
+        self.cellstyle_map_columns: defaultdict[tuple[CSSPair, ...], list[str]] = (  # pyrefly: ignore[implicitly-defined-attribute]
             defaultdict(list)
         )
         head = self._translate_header(sparse_cols, max_cols)
@@ -405,10 +405,10 @@ class StylerRenderer:
         )
         d.update({"index_lengths": idx_lengths})
 
-        self.cellstyle_map: defaultdict[tuple[CSSPair, ...], list[str]] = defaultdict(
+        self.cellstyle_map: defaultdict[tuple[CSSPair, ...], list[str]] = defaultdict(  # pyrefly: ignore[implicitly-defined-attribute]
             list
         )
-        self.cellstyle_map_index: defaultdict[tuple[CSSPair, ...], list[str]] = (
+        self.cellstyle_map_index: defaultdict[tuple[CSSPair, ...], list[str]] = (  # pyrefly: ignore[implicitly-defined-attribute]
             defaultdict(list)
         )
         body: list[list[dict[str, Any]]] = self._translate_body(
@@ -1010,7 +1010,7 @@ class StylerRenderer:
                 f"of 'all;data', 'all;index', 'skip-last;data', 'skip-last;index'."
             )
         if clines is not None:
-            data_len = len(row_body_cells) if "data" in clines and d["body"] else 0
+            data_len = len(row_body_cells) if "data" in clines and d["body"] else 0  # pyrefly: ignore[unbound-name]
 
             d["clines"] = defaultdict(list)
             visible_row_indexes: list[int] = [
@@ -1928,7 +1928,7 @@ def _get_level_lengths(
                 visible_row_count += 1
                 if visible_row_count > max_index:
                     break  # do not add a length since the render trim limit reached
-                if lengths[(i, last_label)] == 0:
+                if lengths[(i, last_label)] == 0:  # pyrefly: ignore[unbound-name]
                     # if previous iteration was first-of-section but hidden then offset
                     last_label = j
                     lengths[(i, last_label)] = 1
@@ -1988,7 +1988,7 @@ def _default_formatter(x: Any, precision: int, thousands: bool = False) -> Any:
     elif is_float(x) or is_complex(x):
         return f"{x:,.{precision}f}" if thousands else f"{x:.{precision}f}"
     elif is_integer(x):
-        return f"{x:,}" if thousands else str(x)
+        return f"{x:,}" if thousands else str(x)  # pyrefly: ignore[invalid-format-spec]
     return x
 
 
@@ -2149,7 +2149,7 @@ def non_reducing_slice(slice_: Subset, data: DataFrame):
     else:
         # error: Item "slice" of "Union[slice, Sequence[Any]]" has no attribute
         # "__iter__" (not iterable) -> is specifically list_like in conditional
-        slice_ = [p if pred(p) else [p] for p in slice_]  # type: ignore[union-attr]
+        slice_ = [p if pred(p) else [p] for p in slice_]  # type: ignore[union-attr]  # pyrefly: ignore[not-iterable]
     return tuple(slice_)
 
 

@@ -1004,7 +1004,7 @@ def assert_extension_array_equal(
         and left.dtype.na_value is np.nan
     ):
         assert np.all(
-            [np.isnan(val) for val in left._ndarray[left_na]]  # type: ignore[attr-defined]
+            [np.isnan(val) for val in left._ndarray[left_na]]  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
         ), "wrong missing value sentinels"
     if (
         isinstance(right.dtype, StringDtype)
@@ -1012,7 +1012,7 @@ def assert_extension_array_equal(
         and right.dtype.na_value is np.nan
     ):
         assert np.all(
-            [np.isnan(val) for val in right._ndarray[right_na]]  # type: ignore[attr-defined]
+            [np.isnan(val) for val in right._ndarray[right_na]]  # type: ignore[attr-defined]  # pyrefly: ignore[missing-attribute]
         ), "wrong missing value sentinels"
 
     left_valid = left[~left_na].to_numpy(dtype=object)
@@ -1242,7 +1242,7 @@ def assert_series_equal(
                 right_values,
                 check_dtype=check_dtype,
                 index_values=left.index,
-                obj=str(obj),
+                obj=str(obj),  # pyrefly: ignore[unnecessary-type-conversion]
             )
         else:
             # convert both to NumPy if not, check_dtype would raise earlier
@@ -1261,7 +1261,7 @@ def assert_series_equal(
                 rv,
                 strict_nan=True,
                 check_dtype=check_dtype,
-                obj=str(obj),
+                obj=str(obj),  # pyrefly: ignore[unnecessary-type-conversion]
                 class_obj=f"{obj} values",
                 index_values=left.index,
             )
@@ -1295,39 +1295,39 @@ def assert_series_equal(
             rtol=rtol,
             atol=atol,
             check_dtype=bool(check_dtype),
-            obj=str(obj),
+            obj=str(obj),  # pyrefly: ignore[unnecessary-type-conversion]
             index_values=left.index,
         )
     elif isinstance(left.dtype, ExtensionDtype) and isinstance(
         right.dtype, ExtensionDtype
     ):
         assert_extension_array_equal(
-            left._values,
-            right._values,
+            left._values,  # pyrefly: ignore[bad-argument-type]
+            right._values,  # pyrefly: ignore[bad-argument-type]
             rtol=rtol,
             atol=atol,
             check_dtype=check_dtype,
             index_values=left.index,
-            obj=str(obj),
+            obj=str(obj),  # pyrefly: ignore[unnecessary-type-conversion]
         )
     elif is_extension_array_dtype_and_needs_i8_conversion(
         left.dtype, right.dtype
     ) or is_extension_array_dtype_and_needs_i8_conversion(right.dtype, left.dtype):
         assert_extension_array_equal(
-            left._values,
-            right._values,
+            left._values,  # pyrefly: ignore[bad-argument-type]
+            right._values,  # pyrefly: ignore[bad-argument-type]
             check_dtype=check_dtype,
             index_values=left.index,
-            obj=str(obj),
+            obj=str(obj),  # pyrefly: ignore[unnecessary-type-conversion]
         )
     elif needs_i8_conversion(left.dtype) and needs_i8_conversion(right.dtype):
         # DatetimeArray or TimedeltaArray
         assert_extension_array_equal(
-            left._values,
-            right._values,
+            left._values,  # pyrefly: ignore[bad-argument-type]
+            right._values,  # pyrefly: ignore[bad-argument-type]
             check_dtype=check_dtype,
             index_values=left.index,
-            obj=str(obj),
+            obj=str(obj),  # pyrefly: ignore[unnecessary-type-conversion]
         )
     else:
         _testing.assert_almost_equal(
@@ -1336,7 +1336,7 @@ def assert_series_equal(
             rtol=rtol,
             atol=atol,
             check_dtype=bool(check_dtype),
-            obj=str(obj),
+            obj=str(obj),  # pyrefly: ignore[unnecessary-type-conversion]
             index_values=left.index,
         )
 
@@ -1349,8 +1349,8 @@ def assert_series_equal(
             right.dtype, CategoricalDtype
         ):
             assert_categorical_equal(
-                left._values,
-                right._values,
+                left._values,  # pyrefly: ignore[bad-argument-type]
+                right._values,  # pyrefly: ignore[bad-argument-type]
                 obj=f"{obj} category",
                 check_category_order=check_category_order,
                 check_freq=check_freq,

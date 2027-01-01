@@ -41,8 +41,8 @@ class BlockIndex(SparseIndex):
     ) -> None: ...
 
     # Override to have correct parameters
-    def intersect(self, other: SparseIndex) -> Self: ...
-    def make_union(self, y: SparseIndex) -> Self: ...
+    def intersect(self, other: SparseIndex) -> Self: ...  # pyrefly: ignore[bad-override-param-name]
+    def make_union(self, y: SparseIndex) -> Self: ...  # pyrefly: ignore[bad-override-param-name]
 
 def make_mask_object_ndarray(
     arr: npt.NDArray[np.object_], fill_value: Scalar

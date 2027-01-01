@@ -11,7 +11,7 @@ PYARROW_MIN_VERSION = "16.0.0"
 try:
     import pyarrow as pa
 
-    _palv = Version(Version(pa.__version__).base_version)
+    _palv = Version(Version(pa.__version__).base_version)  # pyrefly: ignore[bad-argument-type]
     pa_version_under17p0 = _palv < Version("17.0.0")
     pa_version_under18p0 = _palv < Version("18.0.0")
     pa_version_under19p0 = _palv < Version("19.0.0")
