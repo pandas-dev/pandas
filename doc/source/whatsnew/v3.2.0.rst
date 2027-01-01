@@ -271,6 +271,7 @@ Performance improvements
 - Performance improvement in :meth:`MultiIndex.append` and :func:`concat` when combining many objects with a :class:`MultiIndex` whose levels have few values in common (:issue:`70884`)
 - Performance improvement in :meth:`PeriodIndex.strftime` with a custom ``date_format`` (:issue:`70106`)
 - Performance improvement in :meth:`RangeIndex.isin`, which no longer builds the full integer array of the index when the values are integers or whole-number floats (:issue:`66263`)
+- Performance improvement in :meth:`Series.astype` and :meth:`DataFrame.astype` from PyArrow-backed duration data to :class:`StringDtype` (:issue:`72907`)
 - Performance improvement in :meth:`Series.astype` and :meth:`DataFrame.astype` from PyArrow-backed timestamp data to :class:`StringDtype`, for time zone-naive and UTC data (:issue:`72895`)
 - Performance improvement in :meth:`Series.min`, :meth:`Series.max`, :meth:`DataFrame.min`, and :meth:`DataFrame.max` for numeric data, and in :meth:`Series.median`, :meth:`Series.std`, and :meth:`Series.var` (and their :class:`DataFrame` counterparts) when bottleneck is installed (:issue:`70950`)
 - Performance improvement in :meth:`Series.var`, :meth:`Series.std`, :meth:`Series.sem`, and their :class:`DataFrame` equivalents when bottleneck is disabled  (:issue:`64884`)
@@ -327,6 +328,7 @@ Timedelta
 - Bug in :class:`Timedelta` and :func:`to_timedelta` parsing ISO 8601 duration strings: fractional components other than seconds gave wrong values, ``"P1M"`` was read as one minute, and malformed strings such as ``"PT1M1H"`` were accepted (:issue:`48122`, :issue:`51882`)
 - Bug in :func:`timedelta_range` with ``closed`` trimming endpoints differently from :func:`date_range`, e.g. ``closed="left"`` dropping the last value when ``end`` was not a multiple of ``freq`` from ``start``, or dropping only one value when ``start`` equals ``end`` (:issue:`40245`)
 - Bug in :func:`timedelta_range` with ``periods`` and no ``freq`` returning values off by a few nanoseconds, including a first value before ``start``, when the values are larger than about 104 days at ``unit="ns"`` (:issue:`72490`)
+- Bug in :meth:`Series.astype` from PyArrow-backed duration data to :class:`StringDtype` turning a duration of the smallest int64 into a missing value (:issue:`72907`)
 -
 
 Timezones
