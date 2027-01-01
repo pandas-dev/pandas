@@ -30,6 +30,7 @@ from pandas.errors import (
 )
 from pandas.util._decorators import (
     cache_readonly,
+    deprecate_nonkeyword_arguments,
     set_module,
 )
 from pandas.util._exceptions import find_stack_level
@@ -152,6 +153,7 @@ _known = (np.ndarray, ExtensionArray, Index, ABCSeries)
 
 
 @set_module("pandas")
+@deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["left", "right"])
 def merge(
     left: DataFrame | Series,
     right: DataFrame | Series,
@@ -503,6 +505,7 @@ def _groupby_and_merge(
 
 
 @set_module("pandas")
+@deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["left", "right"])
 def merge_ordered(
     left: DataFrame | Series,
     right: DataFrame | Series,
@@ -647,6 +650,7 @@ def merge_ordered(
 
 
 @set_module("pandas")
+@deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["left", "right"])
 def merge_asof(
     left: DataFrame | Series,
     right: DataFrame | Series,

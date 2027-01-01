@@ -18,7 +18,11 @@ from pandas._libs import (
     Timestamp,
     lib,
 )
-from pandas.util._decorators import set_module
+from pandas.errors import Pandas4Warning
+from pandas.util._decorators import (
+    deprecate_nonkeyword_arguments,
+    set_module,
+)
 
 from pandas.core.dtypes.common import (
     ensure_platform_int,
@@ -60,6 +64,7 @@ if TYPE_CHECKING:
 
 
 @set_module("pandas")
+@deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["x", "bins"])
 def cut(
     x,
     bins,
@@ -306,6 +311,7 @@ def cut(
 
 
 @set_module("pandas")
+@deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["x", "q"])
 def qcut(
     x,
     q,

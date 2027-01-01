@@ -8,7 +8,11 @@ from typing import (
 
 import numpy as np
 
-from pandas.util._decorators import set_module
+from pandas.errors import Pandas4Warning
+from pandas.util._decorators import (
+    deprecate_nonkeyword_arguments,
+    set_module,
+)
 
 from pandas.core.dtypes.common import (
     is_iterator,
@@ -48,6 +52,7 @@ def ensure_list_vars(arg_vars, variable: str, columns) -> list[Hashable]:
 
 
 @set_module("pandas")
+@deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["frame"])
 def melt(
     frame: DataFrame,
     id_vars=None,
@@ -290,6 +295,7 @@ def melt(
 
 
 @set_module("pandas")
+@deprecate_nonkeyword_arguments(Pandas4Warning, allowed_args=["data", "groups"])
 def lreshape(
     data: DataFrame, groups: dict[Any, list[Any]], dropna: bool = True
 ) -> DataFrame:
@@ -381,6 +387,9 @@ def lreshape(
 
 
 @set_module("pandas")
+@deprecate_nonkeyword_arguments(
+    Pandas4Warning, allowed_args=["df", "stubnames", "i", "j"]
+)
 def wide_to_long(
     df: DataFrame, stubnames, i, j, sep: str = "", suffix: str = r"\d+"
 ) -> DataFrame:
