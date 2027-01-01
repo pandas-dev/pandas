@@ -404,11 +404,6 @@ def ndarray_to_mgr(
         bp = BlockPlacement(slice(len(columns)))
         nb = new_block_2d(values, placement=bp, refs=refs)
         block_values = [nb]
-
-    if len(columns) == 0:
-        # TODO: check len(values) == 0?
-        block_values = []
-
     if dtype_map is not None:
         block_values = _cast_from_values(
             block_values, values, _resolve_dtypes(dtype_map, columns), refs
