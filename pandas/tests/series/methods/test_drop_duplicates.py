@@ -7,6 +7,22 @@ import pandas as pd
 import pandas._testing as tm
 
 
+@pytest.mark.parametrize(
+    "dtype, base", [("int64[pyarrow]", 2**53), ("uint64[pyarrow]", 2**63)]
+)
+@pytest.mark.parametrize(
+    "keep, indices",
+    [("first", [0, 1, 2, 3]), ("last", [1, 3, 4, 5]), (False, [1, 3])],
+)
+def test_drop_duplicates_arrow_large_integers(dtype, base, keep, indices):
+    # GH 73188
+    pytest.importorskip("pyarrow")
+    ser = pd.Series([base, base + 1, None, 0, base, None], dtype=dtype)
+    result = ser.drop_duplicates(keep=keep)
+    expected = ser.iloc[indices]
+    tm.assert_series_equal(result, expected)
+
+
 @pytest.mark.filterwarnings("ignore:The inplace keyword in Series.drop_duplicates")
 @pytest.mark.parametrize(
     "keep, expected",

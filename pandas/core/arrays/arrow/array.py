@@ -2805,7 +2805,7 @@ class ArrowExtensionArray(
         """
         pa_type = self._pa_array.type
         if pa.types.is_floating(pa_type) or pa.types.is_integer(pa_type):
-            values = self.to_numpy(na_value=0)
+            values = self.to_numpy(dtype=self.dtype.numpy_dtype, na_value=0)
         elif pa.types.is_boolean(pa_type):
             values = self.to_numpy(na_value=False)
         elif pa.types.is_temporal(pa_type):
