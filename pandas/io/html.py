@@ -455,8 +455,13 @@ class _HtmlFrameParser:
             # The table has no <thead>. Move the top all-<th> rows from
             # body_rows to header_rows. (This is a common case because many
             # tables in the wild have no <thead> or <tfoot>
-            while body_rows and row_is_all_th(body_rows[0]):
-                header_rows.append(body_rows.pop(0))
+            header_end = next(
+                (i for i, row in enumerate(body_rows) if not row_is_all_th(row)),
+                len(body_rows),
+            )
+            if header_end:
+                header_rows = body_rows[:header_end]
+                body_rows = body_rows[header_end:]
 
         header, rem = self._expand_colspan_rowspan(header_rows, section="header")
         body, rem = self._expand_colspan_rowspan(
@@ -518,12 +523,15 @@ class _HtmlFrameParser:
             next_remainder = []
 
             index = 0
+            rem_idx = 0
+            rem_len = len(remainder)
             tds = self._parse_td(tr)
             for td in tds:
                 # Append texts from previous rows with rowspan>1 that come
                 # before this <td>
-                while remainder and remainder[0][0] <= index:
-                    prev_i, prev_text, prev_rowspan = remainder.pop(0)
+                while rem_idx < rem_len and remainder[rem_idx][0] <= index:
+                    prev_i, prev_text, prev_rowspan = remainder[rem_idx]
+                    rem_idx += 1
                     texts.append(prev_text)
                     if prev_rowspan > 1:
                         next_remainder.append((prev_i, prev_text, prev_rowspan - 1))
@@ -544,7 +552,9 @@ class _HtmlFrameParser:
                     index += 1
 
             # Append texts from previous rows at the final position
-            for prev_i, prev_text, prev_rowspan in remainder:
+            while rem_idx < rem_len:
+                prev_i, prev_text, prev_rowspan = remainder[rem_idx]
+                rem_idx += 1
                 texts.append(prev_text)
                 if prev_rowspan > 1:
                     next_remainder.append((prev_i, prev_text, prev_rowspan - 1))

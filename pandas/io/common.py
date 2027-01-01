@@ -30,6 +30,7 @@ from io import (
     TextIOWrapper,
     UnsupportedOperation,
 )
+import itertools
 import mmap
 import os
 from pathlib import Path
@@ -1592,8 +1593,9 @@ def mangle_dupe_names(
     unnamed = set(unnamed_col_indices)
     # Ensure that regular columns are used before unnamed ones
     # to keep given names and mangle unnamed columns
-    col_loop_order = [i for i in range(len(names)) if i not in unnamed] + list(
-        unnamed_col_indices
+    col_loop_order = itertools.chain(
+        (i for i in range(len(names)) if i not in unnamed),
+        unnamed_col_indices,
     )
     counts: dict[Hashable, int] = {}
 
@@ -1602,13 +1604,9 @@ def mangle_dupe_names(
         cur_count = counts.get(col, 0)
 
         if cur_count > 0:
-            while cur_count > 0:
-                counts[old_col] = cur_count + 1
-                col = f"{old_col}.{cur_count}"
-                if col in present:
-                    cur_count += 1
-                else:
-                    cur_count = counts.get(col, 0)
+            while (col := f"{old_col}.{cur_count}") in present:
+                cur_count += 1
+            counts[old_col] = cur_count + 1
 
             if (
                 isinstance(dtype, dict)
@@ -1620,6 +1618,6 @@ def mangle_dupe_names(
             present.add(col)
 
         names[i] = col
-        counts[col] = cur_count + 1
+        counts[col] = 1
 
     return names
