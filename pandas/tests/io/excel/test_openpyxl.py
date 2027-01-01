@@ -620,3 +620,29 @@ class TestWriteOnly:
         assert ws.cell(row=5, column=3).value == 1
         # Cells before start should be empty
         assert ws.cell(row=1, column=1).value is None
+
+
+@pytest.mark.parametrize(
+    "kwargs, expected",
+    [
+        ({}, [np.nan, np.nan, np.nan]),
+        ({"keep_default_na": False}, ["#DIV/0!", "#N/A", "#VALUE!"]),
+        (
+            {"keep_default_na": False, "na_values": ["#DIV/0!"]},
+            [np.nan, "#N/A", "#VALUE!"],
+        ),
+        ({"na_filter": False}, ["#DIV/0!", "#N/A", "#VALUE!"]),
+    ],
+)
+def test_read_excel_error_cells_na_values(tmp_excel, kwargs, expected):
+    # GH 29668
+    workbook = openpyxl.Workbook()
+    sheet = workbook.active
+    sheet.append(["error"])
+    for value in ["#DIV/0!", "#N/A", "#VALUE!"]:
+        sheet.append([value])
+    workbook.save(tmp_excel)
+    workbook.close()
+
+    result = pd.read_excel(tmp_excel, engine="openpyxl", **kwargs)
+    tm.assert_frame_equal(result, pd.DataFrame({"error": expected}))

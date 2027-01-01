@@ -654,6 +654,9 @@ class BaseExcelReader(Generic[_WorkbookT]):
     def get_sheet_data(self, sheet, rows: int | None = None):
         raise NotImplementedError
 
+    def _get_sheet_data(self, sheet, file_rows_needed, *, keep_default_na, na_filter):
+        return self.get_sheet_data(sheet, file_rows_needed)
+
     def raise_if_bad_sheet_by_index(self, index: int) -> None:
         n_sheets = len(self.sheet_names)
         if index >= n_sheets:
@@ -818,7 +821,12 @@ class BaseExcelReader(Generic[_WorkbookT]):
                 sheet = self.get_sheet_by_index(asheetname)
 
             file_rows_needed = self._calc_rows(header, index_col, skiprows, nrows)
-            data = self.get_sheet_data(sheet, file_rows_needed)
+            data = self._get_sheet_data(
+                sheet,
+                file_rows_needed,
+                keep_default_na=kwds.get("keep_default_na", True),
+                na_filter=kwds.get("na_filter", True),
+            )
             if hasattr(sheet, "close"):
                 # pyxlsb opens two TemporaryFiles
                 sheet.close()
