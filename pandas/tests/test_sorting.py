@@ -216,6 +216,26 @@ class TestSorting:
 
         tm.assert_numpy_array_equal(result, expected)
 
+    @pytest.mark.parametrize("dtype", [np.float64, np.float32])
+    @pytest.mark.parametrize(
+        "order, na_position, exp",
+        [
+            (True, "first", [1, 3, 0, 4, 2]),
+            (True, "last", [0, 4, 2, 1, 3]),
+            (False, "first", [1, 3, 2, 4, 0]),
+            (False, "last", [2, 4, 0, 1, 3]),
+        ],
+    )
+    def test_lexsort_indexer_float_nan_with_inf(self, dtype, order, na_position, exp):
+        # GH#73334 - NaN must not tie with -inf (or negated +inf)
+        key1 = np.array([-np.inf, np.nan, np.inf, np.nan, 0.0], dtype=dtype)
+        key2 = np.array([4, 3, 2, 1, 0], dtype=np.int64)
+
+        result = lexsort_indexer(
+            [key1, key2], orders=[order, False], na_position=na_position
+        )
+        tm.assert_numpy_array_equal(result, np.array(exp, dtype=np.intp))
+
     def test_lexsort_indexer_int_descending_overflow(self):
         # GH#15389 - int64 min value must not overflow during descending sort
         key1 = np.array([2, np.iinfo(np.int64).min, 1, 0], dtype=np.int64)
