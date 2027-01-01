@@ -7,8 +7,12 @@ from io import StringIO
 
 import pytest
 
+from pandas.errors import Pandas4Warning
+
 import pandas as pd
 import pandas._testing as tm
+
+DEPR_MSG = "The 'iterator' argument is deprecated"
 
 
 def test_iterator(all_parsers):
@@ -29,10 +33,15 @@ bar2,12,13,14,15
     if parser.engine == "pyarrow":
         msg = "The 'iterator' option is not supported with the 'pyarrow' engine"
         with pytest.raises(ValueError, match=msg):
-            parser.read_csv(StringIO(data), iterator=True, **kwargs)
+            parser.read_csv_check_warnings(
+                Pandas4Warning, DEPR_MSG, StringIO(data), iterator=True, **kwargs
+            )
         return
 
-    with parser.read_csv(StringIO(data), iterator=True, **kwargs) as reader:
+    reader = parser.read_csv_check_warnings(
+        Pandas4Warning, DEPR_MSG, StringIO(data), iterator=True, **kwargs
+    )
+    with reader:
         first_chunk = reader.read(3)
         tm.assert_frame_equal(first_chunk, expected[:3])
 
@@ -51,10 +60,15 @@ baz,7,8,9
     if parser.engine == "pyarrow":
         msg = "The 'iterator' option is not supported with the 'pyarrow' engine"
         with pytest.raises(ValueError, match=msg):
-            parser.read_csv(StringIO(data), iterator=True)
+            parser.read_csv_check_warnings(
+                Pandas4Warning, DEPR_MSG, StringIO(data), iterator=True
+            )
         return
 
-    with parser.read_csv(StringIO(data), iterator=True) as reader:
+    reader = parser.read_csv_check_warnings(
+        Pandas4Warning, DEPR_MSG, StringIO(data), iterator=True
+    )
+    with reader:
         result = list(reader)
 
     expected = pd.DataFrame(
@@ -102,10 +116,15 @@ baz,7,8,9
     if parser.engine == "pyarrow":
         msg = "The 'iterator' option is not supported with the 'pyarrow' engine"
         with pytest.raises(ValueError, match=msg):
-            parser.read_csv(StringIO(data), iterator=True, nrows=2)
+            parser.read_csv_check_warnings(
+                Pandas4Warning, DEPR_MSG, StringIO(data), iterator=True, nrows=2
+            )
         return
 
-    with parser.read_csv(StringIO(data), iterator=True, nrows=2) as reader:
+    reader = parser.read_csv_check_warnings(
+        Pandas4Warning, DEPR_MSG, StringIO(data), iterator=True, nrows=2
+    )
+    with reader:
         result = reader.get_chunk()
 
     expected = pd.DataFrame(
@@ -116,9 +135,7 @@ baz,7,8,9
     tm.assert_frame_equal(result, expected)
 
 
-@pytest.mark.parametrize(
-    "kwargs", [{"iterator": True, "chunksize": 1}, {"iterator": True}, {"chunksize": 1}]
-)
+@pytest.mark.parametrize("kwargs", [{"iterator": True}, {"chunksize": 1}])
 def test_iterator_skipfooter_errors(all_parsers, kwargs):
     msg = "'skipfooter' not supported for iteration"
     parser = all_parsers
@@ -130,9 +147,11 @@ def test_iterator_skipfooter_errors(all_parsers, kwargs):
             "'pyarrow' engine"
         )
 
+    warn = Pandas4Warning if "iterator" in kwargs else None
     with pytest.raises(ValueError, match=msg):
-        with parser.read_csv(StringIO(data), skipfooter=1, **kwargs) as _:
-            pass
+        parser.read_csv_check_warnings(
+            warn, DEPR_MSG, StringIO(data), skipfooter=1, **kwargs
+        )
 
 
 def test_iteration_open_handle(temp_file, all_parsers):
@@ -150,3 +169,17 @@ def test_iteration_open_handle(temp_file, all_parsers):
         result = parser.read_csv(f, **kwargs)
         expected = pd.DataFrame({0: ["DDD", "EEE", "FFF", "GGG"]})
         tm.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("iterator", [True, False])
+@pytest.mark.parametrize("reader", [pd.read_csv, pd.read_table, pd.read_fwf])
+def test_iterator_deprecated(reader, iterator):
+    # GH#72481
+    data = "a\n1\n2\n"
+    expected = reader(StringIO(data))
+    with tm.assert_produces_warning(Pandas4Warning, match=DEPR_MSG):
+        result = reader(StringIO(data), iterator=iterator)
+    if iterator:
+        with result:
+            result = result.read()
+    tm.assert_frame_equal(result, expected)

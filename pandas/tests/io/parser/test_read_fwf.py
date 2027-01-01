@@ -983,7 +983,6 @@ def test_skiprows_with_iterator():
         StringIO(data),
         colspecs=[(0, 2)],
         names=["a"],
-        iterator=True,
         chunksize=2,
         skiprows=[0, 1, 2, 6, 9],
     )
