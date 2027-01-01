@@ -94,7 +94,8 @@ class IntegerArray(NumericArray):
     To construct an IntegerArray from generic array-like input, use
     :func:`pandas.array` with one of the integer dtypes (see examples).
 
-    See :ref:`integer_na` for more.
+    See `Nullable integer data type
+    <https://pandas.pydata.org/docs/user_guide/integer_na.html#integer-na>`__ for more.
 
     Parameters
     ----------

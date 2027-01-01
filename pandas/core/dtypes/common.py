@@ -1582,7 +1582,9 @@ def is_extension_array_dtype(arr_or_dtype) -> bool:
     """
     Check if an object is a pandas extension array type.
 
-    See the :ref:`Use Guide <extending.extension-types>` for more.
+    See the `User Guide
+    <https://pandas.pydata.org/docs/development/extending.html#extending-extension-types>`__
+    for more.
 
     Parameters
     ----------

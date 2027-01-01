@@ -240,7 +240,8 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
     Notes
     -----
     To learn more about the frequency strings, please see
-    :ref:`this link<timeseries.offset_aliases>`.
+    `this link
+    <https://pandas.pydata.org/docs/user_guide/timeseries.html#timeseries-offset-aliases>`__.
 
     Examples
     --------
@@ -1229,7 +1230,9 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
         freq : str or Offset
             The frequency level to round the index to. Must be a fixed
             frequency like 's' (second) not 'ME' (month end). See
-            :ref:`frequency aliases <timeseries.offset_aliases>` for
+            `frequency aliases
+            <https://pandas.pydata.org/docs/user_guide/timeseries.html#timeseries-offset-aliases>`__
+            for
             a list of possible `freq` values.
         ambiguous : 'infer', bool-ndarray, 'NaT', default 'raise'
             - 'infer' will attempt to infer fall dst-transition hours based on
@@ -1321,7 +1324,9 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
             The frequency level to floor the index to. Must be a fixed
             frequency like 's' (second), or a single step of a
             date-anchored frequency like 'MS' (month start). See
-            :ref:`frequency aliases <timeseries.offset_aliases>` for
+            `frequency aliases
+            <https://pandas.pydata.org/docs/user_guide/timeseries.html#timeseries-offset-aliases>`__
+            for
             a list of possible `freq` values.
         ambiguous : 'infer', bool-ndarray, 'NaT', default 'raise'
             - 'infer' will attempt to infer fall dst-transition hours based on
@@ -1413,7 +1418,9 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
             The frequency level to ceil the index to. Must be a fixed
             frequency like 's' (second), or a single step of a
             date-anchored frequency like 'MS' (month start). See
-            :ref:`frequency aliases <timeseries.offset_aliases>` for
+            `frequency aliases
+            <https://pandas.pydata.org/docs/user_guide/timeseries.html#timeseries-offset-aliases>`__
+            for
             a list of possible `freq` values.
         ambiguous : 'infer', bool-ndarray, 'NaT', default 'raise'
             - 'infer' will attempt to infer fall dst-transition hours based on
@@ -1792,7 +1799,8 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
         Parameters
         ----------
         freq : str, optional
-            One of pandas' :ref:`period aliases <timeseries.period_aliases>`.
+            One of pandas' `period aliases
+            <https://pandas.pydata.org/docs/user_guide/timeseries.html#timeseries-period-aliases>`__.
             Will be inferred by default.
 
         Returns
@@ -2141,7 +2149,8 @@ class DatetimeIndex(DatetimeTimedeltaMixin):
         ----------
         freq : str, Timedelta, datetime.timedelta, or DateOffset, default 's'
             Frequency strings can have multiples, e.g. '5h'. See the
-            :ref:`complete list of frequency aliases <timeseries.offset_aliases>`.
+            `complete list of frequency aliases
+            <https://pandas.pydata.org/docs/user_guide/timeseries.html#timeseries-offset-aliases>`__.
 
         Returns
         -------
@@ -2646,7 +2655,8 @@ def date_range(
         Number of periods to generate.
     freq : str, Timedelta, datetime.timedelta, or DateOffset, default 'D'
         Frequency strings can have multiples, e.g. '5h'. See the
-        :ref:`complete list of frequency aliases <timeseries.offset_aliases>`.
+        `complete list of frequency aliases
+        <https://pandas.pydata.org/docs/user_guide/timeseries.html#timeseries-offset-aliases>`__.
     tz : str or tzinfo, optional
         Time zone name for returning localized DatetimeIndex, for example
         'Asia/Hong_Kong'. By default, the resulting DatetimeIndex is
@@ -2715,7 +2725,8 @@ def date_range(
     (closed on both sides).
 
     To learn more about the frequency strings, please see
-    :ref:`this link<timeseries.offset_aliases>`.
+    `this link
+    <https://pandas.pydata.org/docs/user_guide/timeseries.html#timeseries-offset-aliases>`__.
 
     Examples
     --------
@@ -2972,7 +2983,8 @@ def bdate_range(
     desired.
 
     To learn more about the frequency strings, please see
-    :ref:`this link<timeseries.offset_aliases>`.
+    `this link
+    <https://pandas.pydata.org/docs/user_guide/timeseries.html#timeseries-offset-aliases>`__.
 
     Examples
     --------

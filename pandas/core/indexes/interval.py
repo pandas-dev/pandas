@@ -1744,7 +1744,8 @@ def interval_range(
     ``start`` and ``end``, inclusively.
 
     To learn more about datetime-like frequency strings, please see
-    :ref:`this link<timeseries.offset_aliases>`.
+    `this link
+    <https://pandas.pydata.org/docs/user_guide/timeseries.html#timeseries-offset-aliases>`__.
 
     Examples
     --------

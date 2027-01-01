@@ -28,7 +28,7 @@ pandas 3.0 introduces several major enhancements:
 
 Further, pandas 3.0 includes a lot of other improvements and bug fixes. You can
 find the complete list of changes in our
-[release notes](https://pandas.pydata.org/docs/dev/whatsnew/v3.0.0.html).
+[release notes](https://pandas.pydata.org/docs/whatsnew/v3.0.0.html).
 
 ## Important changes requiring code updates
 
@@ -63,7 +63,7 @@ especially for library code that currently looks for "object" dtype when
 expecting string data.
 
 For more details, see the
-[migration guide for the new string data type](https://pandas.pydata.org/docs/dev/user_guide/migration.html#the-new-string-data-type).
+[migration guide for the new string data type](https://pandas.pydata.org/docs/user_guide/migration.html#the-new-string-data-type).
 
 ### 2. Consistent copy/view behaviour with Copy-on-Write (CoW)
 
@@ -90,7 +90,7 @@ if it were a copy, so modifications of the result won't affect the original
 DataFrame.
 
 For more details, see the
-[Copy-on-Write migration guide](https://pandas.pydata.org/docs/dev/user_guide/migration.html#copy-on-write-cow).
+[Copy-on-Write migration guide](https://pandas.pydata.org/docs/user_guide/migration.html#copy-on-write-cow).
 
 
 ## Call to Action: test the Release Candidate

@@ -77,7 +77,9 @@ def read_orc(
 
         Certain URL schemes may require additional packages. For example, S3
         URLs require the ``s3fs`` library. See
-        :ref:`install.optional_dependencies` for a full list.
+        `Optional dependencies
+        <https://pandas.pydata.org/docs/getting_started/install.html#install-optional-dependencies>`__
+        for a full list.
 
         .. versionchanged:: 3.2.0
 
@@ -122,8 +124,10 @@ def read_orc(
 
     Notes
     -----
-    Before using this function you should read the :ref:`user guide about ORC <io.orc>`
-    and :ref:`install optional dependencies <install.warn_orc>`.
+    Before using this function you should read the `user guide about ORC
+    <https://pandas.pydata.org/docs/user_guide/io.html#io-orc>`__
+    and `install optional dependencies
+    <https://pandas.pydata.org/docs/getting_started/install.html#install-warn-orc>`__.
 
     If ``source`` is a URI scheme pointing to a local or remote file (e.g. "s3://"),
     a ``pyarrow.fs`` filesystem will be attempted to read the file. You can also pass a
@@ -197,7 +201,9 @@ def to_orc(
 
         Certain URL schemes may require additional packages. For example, S3
         URLs require the ``s3fs`` library. See
-        :ref:`install.optional_dependencies` for a full list.
+        `Optional dependencies
+        <https://pandas.pydata.org/docs/getting_started/install.html#install-optional-dependencies>`__
+        for a full list.
     engine : str, default 'pyarrow'
         ORC library to use.
     index : bool, optional
@@ -226,8 +232,10 @@ def to_orc(
     Notes
     -----
     * Before using this function you should read the
-      :ref:`user guide about ORC <io.orc>` and
-      :ref:`install optional dependencies <install.warn_orc>`.
+      `user guide about ORC
+      <https://pandas.pydata.org/docs/user_guide/io.html#io-orc>`__ and
+      `install optional dependencies
+      <https://pandas.pydata.org/docs/getting_started/install.html#install-warn-orc>`__.
     * This function requires `pyarrow <https://arrow.apache.org/docs/python/>`_
       library.
     * For supported dtypes please refer to `supported ORC features in Arrow

@@ -558,7 +558,8 @@ class SQLDatabase(PandasSQL):
             * callable with signature ``(pd_table, conn, keys, data_iter)``.
 
             Details and a sample callable implementation can be found in the
-            section :ref:`insert method <io.sql.method>`.
+            section `insert method
+            <https://pandas.pydata.org/docs/user_guide/io.html#io-sql-method>`__.
         engine : {'auto', 'sqlalchemy'}, default 'auto'
             SQL engine library to use. If 'auto', then the option
             ``io.sql.engine`` is used. The default ``io.sql.engine``

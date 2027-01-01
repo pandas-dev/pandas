@@ -153,7 +153,8 @@ class TimedeltaIndex(DatetimeTimedeltaMixin):
     Notes
     -----
     To learn more about the frequency strings, please see
-    :ref:`this link<timeseries.offset_aliases>`.
+    `this link
+    <https://pandas.pydata.org/docs/user_guide/timeseries.html#timeseries-offset-aliases>`__.
 
     Examples
     --------
@@ -244,7 +245,9 @@ class TimedeltaIndex(DatetimeTimedeltaMixin):
         freq : str or Offset
             The frequency level to round the index to. Must be a fixed
             frequency like 's' (second) not 'ME' (month end). See
-            :ref:`frequency aliases <timeseries.offset_aliases>` for
+            `frequency aliases
+            <https://pandas.pydata.org/docs/user_guide/timeseries.html#timeseries-offset-aliases>`__
+            for
             a list of possible `freq` values.
         ambiguous : 'infer', bool-ndarray, 'NaT', default 'raise'
             Accepted for compatibility with :meth:`DatetimeIndex.round`;
@@ -299,7 +302,9 @@ class TimedeltaIndex(DatetimeTimedeltaMixin):
         freq : str or Offset
             The frequency level to floor the index to. Must be a fixed
             frequency like 's' (second) not 'ME' (month end). See
-            :ref:`frequency aliases <timeseries.offset_aliases>` for
+            `frequency aliases
+            <https://pandas.pydata.org/docs/user_guide/timeseries.html#timeseries-offset-aliases>`__
+            for
             a list of possible `freq` values.
         ambiguous : 'infer', bool-ndarray, 'NaT', default 'raise'
             Accepted for compatibility with :meth:`DatetimeIndex.floor`;
@@ -354,7 +359,9 @@ class TimedeltaIndex(DatetimeTimedeltaMixin):
         freq : str or Offset
             The frequency level to ceil the index to. Must be a fixed
             frequency like 's' (second) not 'ME' (month end). See
-            :ref:`frequency aliases <timeseries.offset_aliases>` for
+            `frequency aliases
+            <https://pandas.pydata.org/docs/user_guide/timeseries.html#timeseries-offset-aliases>`__
+            for
             a list of possible `freq` values.
         ambiguous : 'infer', bool-ndarray, 'NaT', default 'raise'
             Accepted for compatibility with :meth:`DatetimeIndex.ceil`;
@@ -1007,7 +1014,8 @@ def timedelta_range(
     (closed on both sides).
 
     To learn more about the frequency strings, please see
-    :ref:`this link<timeseries.offset_aliases>`.
+    `this link
+    <https://pandas.pydata.org/docs/user_guide/timeseries.html#timeseries-offset-aliases>`__.
 
     Examples
     --------

@@ -255,7 +255,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
     dtype : str, numpy.dtype, or ExtensionDtype, optional
         Data type for the output Series. If not specified, this will be
         inferred from `data`.
-        See the :ref:`user guide <basics.dtypes>` for more usages.
+        See the `user guide
+        <https://pandas.pydata.org/docs/user_guide/basics.html#basics-dtypes>`__ for
+        more usages.
     name : Hashable, default None
         The name to give to the Series.
     copy : bool, default None
@@ -274,7 +276,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
     Notes
     -----
-    Please reference the :ref:`User Guide <basics.series>` for more information.
+    Please reference the `User Guide
+    <https://pandas.pydata.org/docs/user_guide/dsintro.html#basics-series>`__ for more
+    information.
 
     NumPy arrays with ``dtype=object`` may be inferred to a more specific dtype
     (e.g. strings or datetimes) rather than keeping object dtype, similar to
@@ -885,7 +889,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                 "DatetimeArray instead. Use 'Series.dt.tz_convert(None).to_numpy()' "
                 "to get a NumPy array of UTC values, or 'Series.array' to get the "
                 "ExtensionArray.\n"
-                "See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#whatsnew-310-deprecations-values"
+                "See https://pandas.pydata.org/docs/whatsnew/v3.1.0.html#whatsnew-310-deprecations-values"
                 " for more details.",
                 Pandas4Warning,
                 # TODO bump this to stacklevel=2 in a future version
@@ -1527,7 +1531,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/whatsnew/v3.1.0.html#deprecation-inplace>`__
                 for more details.
 
         allow_duplicates : bool, default False
@@ -2279,10 +2283,10 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             Series.
             This argument has no effect on filtrations (see the `filtrations in the user
             guide
-            <https://pandas.pydata.org/docs/dev/user_guide/groupby.html#filtration>`_),
+            <https://pandas.pydata.org/docs/user_guide/groupby.html#filtration>`_),
             such as ``head()``, ``tail()``, ``nth()`` and in transformations
             (see the `transformations in the user guide
-            <https://pandas.pydata.org/docs/dev/user_guide/groupby.html#transformation>`_).
+            <https://pandas.pydata.org/docs/user_guide/groupby.html#transformation>`_).
 
             .. versionchanged:: 2.0.0
 
@@ -2291,7 +2295,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
         group_keys : bool, default True
             When calling apply and the ``by`` argument produces a like-indexed
-            (i.e. :ref:`a transform <groupby.transform>`) result, add group keys to
+            (i.e. `a transform
+            <https://pandas.pydata.org/docs/user_guide/groupby.html#groupby-transform>`__)
+            result, add group keys to
             index to identify pieces. By default group keys are not included
             when the result's index (and column) labels match the inputs, and
             are included otherwise.
@@ -2327,7 +2333,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         Notes
         -----
         See the `user guide
-        <https://pandas.pydata.org/docs/dev/user_guide/groupby.html>`__ for more
+        <https://pandas.pydata.org/docs/user_guide/groupby.html>`__ for more
         detailed usage and examples, including splitting an object into groups,
         iterating through groups, selecting a group, aggregation, and more.
 
@@ -2685,7 +2691,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/whatsnew/v3.1.0.html#deprecation-inplace>`__
                 for more details.
 
         ignore_index : bool, default ``False``
@@ -2877,7 +2883,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         *args, **kwargs
             Additional arguments and keywords have no effect but might be
             accepted for compatibility with NumPy.
-            See :ref:`gotchas.numpy_kwargs` for more.
+            See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -2938,7 +2946,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         *args, **kwargs
             Additional arguments and keywords have no effect but might be
             accepted for compatibility with NumPy.
-            See :ref:`gotchas.numpy_kwargs` for more.
+            See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -2999,7 +3009,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         *args, **kwargs
             Additional arguments and keywords have no effect but might be
             accepted for compatibility with NumPy.
-            See :ref:`gotchas.numpy_kwargs` for more.
+            See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -4212,7 +4224,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/whatsnew/v3.1.0.html#deprecation-inplace>`__
                 for more details.
 
         kind : {'quicksort', 'mergesort', 'heapsort', 'stable'}, default 'quicksort'
@@ -4465,7 +4477,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/whatsnew/v3.1.0.html#deprecation-inplace>`__
                 for more details.
 
         kind : {'quicksort', 'mergesort', 'heapsort', 'stable'}, default 'quicksort'
@@ -4883,7 +4895,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/user_guide/migration.html>`__
                 for more details.
 
         Returns
@@ -5044,7 +5056,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         result in an np.nan for that row. In addition, the ordering of elements in
         the output will be non-deterministic when exploding sets.
 
-        Reference :ref:`the user guide <reshaping.explode>` for more examples.
+        Reference `the user guide
+        <https://pandas.pydata.org/docs/user_guide/reshaping.html#reshaping-explode>`__
+        for more examples.
 
         Examples
         --------
@@ -5115,7 +5129,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
         Notes
         -----
-        Reference :ref:`the user guide <reshaping.stacking>` for more examples.
+        Reference `the user guide
+        <https://pandas.pydata.org/docs/user_guide/reshaping.html#reshaping-stacking>`__
+        for more examples.
 
         Examples
         --------
@@ -5401,7 +5417,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         `agg` is an alias for `aggregate`. Use the alias.
 
         Functions that mutate the passed object can produce unexpected
-        behavior or errors and are not supported. See :ref:`gotchas.udf-mutation`
+        behavior or errors and are not supported. See `Mutating with User Defined
+        Function (UDF) methods
+        <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-udf-mutation>`__
         for more details.
 
         If ``func`` defines an index relabeling, ``axis`` must be ``0`` or ``index``.
@@ -5488,7 +5506,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         Notes
         -----
         Functions that mutate the passed object can produce unexpected
-        behavior or errors and are not supported. See :ref:`gotchas.udf-mutation`
+        behavior or errors and are not supported. See `Mutating with User Defined
+        Function (UDF) methods
+        <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-udf-mutation>`__
         for more details.
 
         Examples
@@ -5639,7 +5659,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         Notes
         -----
         Functions that mutate the passed object can produce unexpected
-        behavior or errors and are not supported. See :ref:`gotchas.udf-mutation`
+        behavior or errors and are not supported. See `Mutating with User Defined
+        Function (UDF) methods
+        <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-udf-mutation>`__
         for more details.
 
         Examples
@@ -5783,7 +5805,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
         Alternatively, change ``Series.name`` with a scalar value.
 
-        See the :ref:`user guide <basics.rename>` for more.
+        See the `user guide
+        <https://pandas.pydata.org/docs/user_guide/basics.html#basics-rename>`__ for
+        more.
 
         Parameters
         ----------
@@ -5804,7 +5828,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/user_guide/migration.html>`__
                 for more details.
 
         inplace : bool, default False
@@ -5814,7 +5838,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/whatsnew/v3.1.0.html#deprecation-inplace>`__
                 for more details.
 
         level : int or level name, default None
@@ -5908,7 +5932,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/user_guide/migration.html>`__
                 for more details.
 
         Returns
@@ -5990,7 +6014,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/user_guide/migration.html>`__
                 for more details.
 
         level : int or name
@@ -6001,7 +6025,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             aligned against the values of that single level while the
             other levels are left unchanged; passing a flat index with
             ``level`` does not form the Cartesian product of the
-            remaining levels. See :ref:`advanced.advanced_reindex` for
+            remaining levels. See `Advanced reindexing and alignment
+            <https://pandas.pydata.org/docs/user_guide/advanced.html#advanced-advanced-reindex>`__
+            for
             the intended use.
         fill_value : scalar, default np.nan
             Value to use for missing values. Defaults to NaN, but can be any
@@ -6172,7 +6198,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         ``method="ffill"`` would leave the leading entries (before the first
         original index entry) unfilled.
 
-        See the :ref:`user guide <basics.reindexing>` for more.
+        See the `user guide
+        <https://pandas.pydata.org/docs/user_guide/basics.html#basics-reindexing>`__ for
+        more.
         """
         return super().reindex(
             index=index,
@@ -6256,7 +6284,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/user_guide/migration.html>`__
                 for more details.
 
         inplace : bool, default False
@@ -6267,7 +6295,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/whatsnew/v3.1.0.html#deprecation-inplace>`__
                 for more details.
 
         Returns
@@ -6386,7 +6414,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/whatsnew/v3.1.0.html#deprecation-inplace>`__
                 for more details.
 
         errors : {'ignore', 'raise'}, default 'raise'
@@ -6548,7 +6576,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             consume the same memory amount for corresponding dtypes. With deep
             memory introspection, a real memory usage calculation is performed
             at the cost of computational resources. See the
-            :ref:`Frequently Asked Questions <df-memory-usage>` for more
+            `Frequently Asked Questions
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#df-memory-usage>`__
+            for more
             details.
         show_counts : bool, optional
             Whether to show the non-null counts. By default, this is shown
@@ -7203,7 +7233,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
         """
         Return a new Series with missing values removed.
 
-        See the :ref:`User Guide <missing_data>` for more on which values are
+        See the `User Guide
+        <https://pandas.pydata.org/docs/user_guide/missing_data.html#missing-data>`__
+        for more on which values are
         considered missing, and how to work with missing data.
 
         Parameters
@@ -7217,7 +7249,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
                 This keyword is deprecated and will be removed in pandas 4.0.
                 See the `whatsnew note on PDEP-8
-                <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+                <https://pandas.pydata.org/docs/whatsnew/v3.1.0.html#deprecation-inplace>`__
                 for more details.
 
         how : {'any', 'all', None}, default None
@@ -7334,7 +7366,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/user_guide/migration.html>`__
                 for more details.
 
         Returns
@@ -7412,7 +7444,7 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
                 pandas 3.0, this method always returns a new object using a lazy
                 copy mechanism that defers copies until necessary
                 (Copy-on-Write). See the `user guide on Copy-on-Write
-                <https://pandas.pydata.org/docs/dev/user_guide/migration.html>`__
+                <https://pandas.pydata.org/docs/user_guide/migration.html>`__
                 for more details.
 
         Returns
@@ -9290,10 +9322,13 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             If skipna is False, NA values are treated as True for NumPy-backed
             dtypes (since they are not equal to zero). For nullable dtypes such
             as ``boolean``, NA values propagate following
-            :ref:`Kleene logic <boolean.kleene>`.
+            `Kleene logic
+            <https://pandas.pydata.org/docs/user_guide/boolean.html#boolean-kleene>`__.
         **kwargs : any, default None
             Additional keywords have no effect but might be accepted for
-            compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
+            compatibility with NumPy. See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -9423,10 +9458,13 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             If skipna is False, NA values are treated as True for NumPy-backed
             dtypes (since they are not equal to zero). For nullable dtypes such
             as ``boolean``, NA values propagate following
-            :ref:`Kleene logic <boolean.kleene>`.
+            `Kleene logic
+            <https://pandas.pydata.org/docs/user_guide/boolean.html#boolean-kleene>`__.
         **kwargs : any, default None
             Additional keywords have no effect but might be accepted for
-            compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
+            compatibility with NumPy. See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -9525,7 +9563,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             Include only float, int, boolean columns.
         **kwargs
             Additional keyword arguments have no effect but might be accepted for
-            compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
+            compatibility with NumPy. See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -9597,7 +9637,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             Include only float, int, boolean columns.
         **kwargs
             Additional keyword arguments have no effect but might be accepted for
-            compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
+            compatibility with NumPy. See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -9676,7 +9718,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             ``min_count`` non-NA values are present the result will be NA.
         **kwargs
             Additional keyword arguments have no effect but might be accepted for
-            compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
+            compatibility with NumPy. See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -9776,7 +9820,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             ``min_count`` non-NA values are present the result will be NA.
         **kwargs
             Additional keyword arguments have no effect but might be accepted for
-            compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
+            compatibility with NumPy. See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -9857,7 +9903,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             Include only float, int, boolean columns.
         **kwargs
             Additional keyword arguments have no effect but might be accepted for
-            compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
+            compatibility with NumPy. See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -9915,7 +9963,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             Include only float, int, boolean columns.
         **kwargs
             Additional keyword arguments have no effect but might be accepted for
-            compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
+            compatibility with NumPy. See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -9997,7 +10047,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             Include only float, int, boolean columns. Not implemented for Series.
         **kwargs :
             Additional keywords have no effect but might be accepted
-            for compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
+            for compatibility with NumPy. See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -10143,7 +10195,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             Not implemented for Series.
         **kwargs :
             Additional keywords have no effect but might be accepted
-            for compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
+            for compatibility with NumPy. See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -10207,7 +10261,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             Unused.
         **kwargs
             Additional keyword arguments have no effect but might be accepted for
-            compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
+            compatibility with NumPy. See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -10262,7 +10318,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
 
         **kwargs
             Additional keyword arguments have no effect but might be accepted for
-            compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
+            compatibility with NumPy. See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -10309,7 +10367,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             If the entire series is NA, the result will be NA.
         *args, **kwargs
             Additional keywords have no effect but might be accepted for
-            compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
+            compatibility with NumPy. See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -10373,7 +10433,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             Exclude NA/null values. If the series is NA, the result is NA.
         *args, **kwargs
             Additional keywords have no effect but might be accepted for
-            compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
+            compatibility with NumPy. See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -10436,7 +10498,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             Exclude NA/null values. If entire series is NA, the result will be NA.
         *args, **kwargs
             Additional keywords have no effect but might be accepted for
-            compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
+            compatibility with NumPy. See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------
@@ -10500,7 +10564,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             Exclude NA/null values. If entire Series is NA, the result will be NA.
         *args, **kwargs
             Additional keywords have no effect but might be accepted for
-            compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
+            compatibility with NumPy. See `NumPy compatibility kwargs
+            <https://pandas.pydata.org/docs/user_guide/gotchas.html#gotchas-numpy-kwargs>`__
+            for more.
 
         Returns
         -------

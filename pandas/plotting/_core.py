@@ -938,7 +938,9 @@ class PlotAccessor(PandasObject):
         If a Series or DataFrame is passed, use passed data to draw a
         table.
     yerr : DataFrame, Series, array-like, dict and str
-        See :ref:`Plotting with Error Bars <visualization.errorbars>` for
+        See `Plotting with Error Bars
+        <https://pandas.pydata.org/docs/user_guide/visualization.html#visualization-errorbars>`__
+        for
         detail.
     xerr : DataFrame, Series, array-like, dict and str
         Equivalent to yerr.
@@ -1282,7 +1284,9 @@ class PlotAccessor(PandasObject):
             If a Series or DataFrame is passed, use passed data to draw a
             table.
         yerr : DataFrame, Series, array-like, dict and str
-            See :ref:`Plotting with Error Bars <visualization.errorbars>` for
+            See `Plotting with Error Bars
+            <https://pandas.pydata.org/docs/user_guide/visualization.html#visualization-errorbars>`__
+            for
             detail.
         xerr : DataFrame, Series, array-like, dict and str
             Equivalent to yerr.
@@ -1506,8 +1510,9 @@ class PlotAccessor(PandasObject):
             suppresses pandas' automatic tick resolution adjustment for
             regular frequency time-series data in favor of the default
             matplotlib tick locators and formatters. See
-            :ref:`Suppressing tick resolution adjustment
-            <plotting.x_compat>` for more.
+            `Suppressing tick resolution adjustment
+            <https://pandas.pydata.org/docs/user_guide/visualization.html#plotting-x-compat>`__
+            for more.
 
         Returns
         -------

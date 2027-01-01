@@ -103,7 +103,9 @@ def melt(
 
     Notes
     -----
-    Reference :ref:`the user guide <reshaping.melt>` for more examples.
+    Reference `the user guide
+    <https://pandas.pydata.org/docs/user_guide/reshaping.html#reshaping-melt>`__ for
+    more examples.
 
     Examples
     --------

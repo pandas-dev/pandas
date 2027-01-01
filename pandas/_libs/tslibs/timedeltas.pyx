@@ -2941,7 +2941,9 @@ class Timedelta(_Timedelta):
         freq : str or timedelta
             Frequency string or timedelta value indicating the ceiling resolution.
             Must be a fixed frequency like 's' (second) not 'ME' (month end). See
-            :ref:`frequency aliases <timeseries.offset_aliases>` for
+            `frequency aliases
+            <https://pandas.pydata.org/docs/user_guide/timeseries.html#timeseries-offset-aliases>`__
+            for
             a list of possible `freq` values.
 
         Returns

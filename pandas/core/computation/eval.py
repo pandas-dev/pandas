@@ -260,7 +260,9 @@ def eval(
         default of ``'pandas'`` parses code slightly different than standard
         Python. Alternatively, you can parse an expression using the
         ``'python'`` parser to retain strict Python semantics.  See the
-        :ref:`enhancing performance <enhancingperf.eval>` documentation for
+        `enhancing performance
+        <https://pandas.pydata.org/docs/user_guide/enhancingperf.html#enhancingperf-eval>`__
+        documentation for
         more details.
     engine : {'python', 'numexpr'}, optional, default None
 
@@ -303,7 +305,7 @@ def eval(
 
             This keyword is deprecated and will be removed in pandas 4.0.
             See the `whatsnew note on PDEP-8
-            <https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace>`__
+            <https://pandas.pydata.org/docs/whatsnew/v3.1.0.html#deprecation-inplace>`__
             for more details.
 
     Returns
@@ -343,7 +345,9 @@ def eval(
     The ``dtype`` of any objects involved in an arithmetic ``%`` operation are
     recursively cast to ``float64``.
 
-    See the :ref:`enhancing performance <enhancingperf.eval>` documentation for
+    See the `enhancing performance
+    <https://pandas.pydata.org/docs/user_guide/enhancingperf.html#enhancingperf-eval>`__
+    documentation for
     more details.
 
     Examples
@@ -366,7 +370,7 @@ def eval(
         warnings.warn(
             "The inplace keyword in eval is deprecated and will be removed "
             "in a future version (PDEP-8).\nSee "
-            "https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace"
+            "https://pandas.pydata.org/docs/whatsnew/v3.1.0.html#deprecation-inplace"
             " for more details.",
             Pandas4Warning,
             stacklevel=find_stack_level(),

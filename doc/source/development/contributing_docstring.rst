@@ -241,6 +241,7 @@ their use cases, if it is not too generic.
 
 If a section of the user guide covers the function, link to it from the
 extended summary.
+Use the full URL rather than ``:ref:`` or ``:doc:``, since ``help()`` and IDE tooltips can't follow those. The documentation build turns it into a link within the version being built.
 
 .. code-block:: python
 
@@ -256,7 +257,9 @@ extended summary.
         The index level will be automatically removed from the index when added
         as columns.
 
-        See the :ref:`user guide <reshaping.stacking>` for more.
+        See the `user guide
+        <https://pandas.pydata.org/docs/user_guide/reshaping.html#reshaping-stacking>`__
+        for more.
         """
         pass
 

@@ -28,7 +28,9 @@ class Flags:
         cause an :class:`errors.DuplicateLabelError` to be raised when
         `index` (or columns for DataFrame) is not unique, or any
         subsequent operation on introduces duplicates.
-        See :ref:`duplicates.disallow` for more.
+        See `Disallowing Duplicate Labels
+        <https://pandas.pydata.org/docs/user_guide/duplicates.html#duplicates-disallow>`__
+        for more.
 
         .. warning::
 
@@ -74,7 +76,9 @@ class Flags:
         that accept and return a Series or DataFrame will propagate
         the value of ``allows_duplicate_labels``.
 
-        See :ref:`duplicates` for more.
+        See `Duplicate Labels
+        <https://pandas.pydata.org/docs/user_guide/duplicates.html#duplicates>`__ for
+        more.
 
         See Also
         --------
