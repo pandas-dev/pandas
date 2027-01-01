@@ -47,8 +47,7 @@ excerpts).
 
 ## 2. Investigate
 
-Read `AGENTS.md` at the repo root. Consult `doc/source/development/contributing_codebase.rst`
-when a question about tests, typing, or backward compatibility comes up. Use Grep/Glob/Read
+**Read the [agent instructions](../../../AGENTS.md).** Use Grep/Glob/Read
 on the surrounding code to check the change against how the codebase already does things.
 
 **Run code when the local build is the code under review.** Run the PR's new and changed
