@@ -1,7 +1,7 @@
 {# Sidebar of the home page: releases, social media and books #}
 <div class="pandas-home-sidebar">
-  {% if releases %}
-  {% set latest = releases[0] %}
+  {% if latest_release %}
+  {% set latest = latest_release %}
   <h4>Latest version: {{ latest.name }}</h4>
   <ul>
     <li><a href="{{ pathto('whatsnew/v' ~ latest.name) }}">What's new in {{ latest.name }}</a></li>
