@@ -324,18 +324,8 @@ def create_subplots(
 
 
 def _remove_labels_from_axis(axis: Axis) -> None:
-    for t in axis.get_majorticklabels():
-        t.set_visible(False)
-
-    # set_visible will not be effective if
-    # minor axis has NullLocator and NullFormatter (default)
-    if isinstance(axis.get_minor_locator(), mpl.ticker.NullLocator):
-        axis.set_minor_locator(mpl.ticker.AutoLocator())
-    if isinstance(axis.get_minor_formatter(), mpl.ticker.NullFormatter):
-        axis.set_minor_formatter(mpl.ticker.FormatStrFormatter(""))
-    for t in axis.get_minorticklabels():
-        t.set_visible(False)
-
+    # Hide current and future labels without changing the shared tick locator.
+    axis.set_tick_params(which="both", label1On=False, label2On=False)
     axis.get_label().set_visible(False)
 
 

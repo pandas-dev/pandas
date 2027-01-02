@@ -638,6 +638,7 @@ Plotting
 - Bug in :meth:`Series.plot.hist` and :meth:`DataFrame.plot.hist` with ``datetime64`` data drawing only empty bars (:issue:`17372`)
 - Bug in :meth:`Series.plot` and :meth:`DataFrame.plot` raising when a datetime index containing ``NaT`` is drawn on a time-series axes (:issue:`40470`)
 - Bug in :meth:`Series.plot` and :meth:`DataFrame.plot` widening the x-axis to start at 1970 when a time series is added to a time-series plot that holds an ``axhline`` (:issue:`71436`)
+- Bug in :meth:`DataFrame.plot` with ``subplots=True`` enabling minor ticks when hiding labels on shared axes (:issue:`39305`)
 - Bug in :meth:`Series.plot` and :meth:`DataFrame.plot` with a timezone-aware index raising ``ValueError`` when the first timestamp falls in a daylight saving time transition, e.g. the repeated hour of a fall-back day (:issue:`62936`)
 
 Groupby/resample/rolling
