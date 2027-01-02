@@ -4831,7 +4831,7 @@ class DataFrame(NDFrame, OpsMixin):
 
         if isinstance(key, DataFrame) or getattr(key, "ndim", None) == 2:
             self._setitem_frame(key, value)
-        elif isinstance(key, (Series, np.ndarray, list, Index)):
+        elif isinstance(key, (Series, np.ndarray, list, Index, abc.MappingView)):
             self._setitem_array(key, value)
         elif isinstance(value, DataFrame):
             self._set_item_frame_value(key, value)
@@ -7869,7 +7869,7 @@ class DataFrame(NDFrame, OpsMixin):
                 "Passing a 'freq' together with a 'fill_value' is not allowed."
             )
 
-        if self.empty and freq is None:
+        if self.empty and freq is None and not is_list_like(periods):
             return self.copy()
 
         axis = self._get_axis_number(axis)

@@ -34,6 +34,7 @@ from pandas.tests.indexes.datetimes.test_timezones import (
     fixed_off_no_name,
 )
 
+from pandas.tseries.frequencies import to_offset
 from pandas.tseries.holiday import USFederalHolidayCalendar
 
 START, END = datetime(2009, 1, 1), datetime(2010, 1, 1)
@@ -1030,6 +1031,67 @@ class TestGenRangeGeneration:
         rng1 = list(generate_range(START, END, periods=None, offset=offset, unit="ns"))
         rng2 = list(generate_range(START, END, periods=None, offset=freqstr, unit="ns"))
         assert rng1 == rng2
+
+    @pytest.mark.parametrize(
+        "offset",
+        [
+            pd.offsets.MonthEnd(),
+            pd.offsets.MonthBegin(2),
+            pd.offsets.QuarterEnd(startingMonth=2),
+            pd.offsets.YearBegin(3),
+            pd.offsets.BusinessMonthEnd(),
+            pd.offsets.HalfYearEnd(),
+            pd.offsets.SemiMonthEnd(),
+            pd.offsets.SemiMonthBegin(day_of_month=20),
+            pd.offsets.Week(weekday=2),
+            pd.offsets.Week(2),
+        ],
+    )
+    @pytest.mark.parametrize("sign", [1, -1])
+    @pytest.mark.parametrize("given", ["start", "end", "both"])
+    def test_date_range_anchored_offset_matches_generate_range(
+        self, offset, sign, given, unit
+    ):
+        # GH#72904 date_range builds these from multiples of the offset
+        offset = sign * offset
+        first = pd.Timestamp("2001-01-17 10:00")
+        last = pd.Timestamp("2009-06-01")
+        if sign < 0:
+            first, last = last, first
+        start, end, periods = {
+            "start": (first, None, 40),
+            "end": (None, last, 40),
+            "both": (first, last, None),
+        }[given]
+
+        result = pd.date_range(start, end, periods=periods, freq=offset, unit=unit)
+
+        values = list(generate_range(start, end, periods, offset, unit=unit))
+        expected = pd.DatetimeIndex(values, freq=offset).as_unit(unit)
+        tm.assert_index_equal(result, expected)
+
+    @pytest.mark.parametrize(
+        "start, end, freq",
+        [
+            ("2262-01-01", "2262-04-06", "W"),
+            ("2261-06-01", "2262-03-31", "SME"),
+            ("1677-12-31", "1677-09-26", "-1W"),
+            ("1678-06-01", "1677-09-30", "-1ME"),
+        ],
+    )
+    def test_date_range_anchored_offset_near_bounds(self, start, end, freq):
+        # GH#72904 end is on the offset next to the Timestamp bounds, so doubling
+        #  the range past it overflows; these step the offset instead
+        result = pd.date_range(start, end, freq=freq, unit="ns")
+
+        offset = to_offset(freq)
+        values = list(
+            generate_range(
+                pd.Timestamp(start), pd.Timestamp(end), None, offset, unit="ns"
+            )
+        )
+        expected = pd.DatetimeIndex(values, freq=offset).as_unit("ns")
+        tm.assert_index_equal(result, expected)
 
     def test_1(self):
         rng = list(
@@ -2118,6 +2180,75 @@ def test_date_range_never_exceeds_end(freq, inclusive):
     result = pd.date_range(start, end, freq=freq, inclusive=inclusive)
     assert result[0] >= start
     assert result[-1] <= end
+
+
+@pytest.mark.parametrize(
+    "start, end",
+    [
+        ("2020-01-01", "2021-01-01"),
+        ("2000-01-01", "2000-10-27 00:00:00.000000007"),
+        # end - start does not fit in int64
+        ("1700-01-01", "2250-01-01"),
+    ],
+)
+@pytest.mark.parametrize("periods", [1, 2, 3, np.int64(3), 15])
+@pytest.mark.parametrize("reverse", [True, False])
+def test_date_range_linspace_exact(start, end, periods, reverse):
+    # GH#73211 float64 can't represent every integer above 2**53
+    if reverse:
+        start, end = end, start
+    start = pd.Timestamp(start).as_unit("ns")
+    end = pd.Timestamp(end).as_unit("ns")
+    result = pd.date_range(start, end, periods=periods, unit="ns")
+
+    span = end._value - start._value
+    div = max(int(periods) - 1, 1)
+    expected = [start._value + span * i // div for i in range(periods)]
+    tm.assert_numpy_array_equal(result.asi8, np.array(expected, dtype=np.int64))
+
+
+def test_date_range_linspace_inclusive(inclusive_endpoints_fixture):
+    # GH#73211 the last value was rounded off end, so was not excluded
+    start = pd.Timestamp("2000-01-01").as_unit("ns")
+    end = start + pd.Timedelta("300D 7ns")
+    result = pd.date_range(
+        start, end, periods=2, inclusive=inclusive_endpoints_fixture, unit="ns"
+    )
+    expected = {
+        "both": [start, end],
+        "left": [start],
+        "right": [end],
+        "neither": [],
+    }[inclusive_endpoints_fixture]
+    tm.assert_index_equal(result, pd.DatetimeIndex(expected, dtype="M8[ns]"))
+
+
+@pytest.mark.parametrize(
+    "start, end",
+    [
+        ("2024-03-10 02:30", "2024-03-11"),
+        ("2024-03-09", "2024-03-10 02:30"),
+        ("2024-11-03 01:30", "2024-11-04"),
+        ("2024-11-02", "2024-11-03 01:30"),
+    ],
+)
+def test_date_range_linspace_nat_endpoint_raises(start, end):
+    # GH#73211 there is no way to space values evenly from or to NaT
+    msg = "Neither `start` nor `end` can be NaT"
+    with pytest.raises(ValueError, match=msg):
+        pd.date_range(
+            start,
+            end,
+            periods=3,
+            tz="US/Eastern",
+            ambiguous="NaT",
+            nonexistent="NaT",
+        )
+
+
+def test_date_range_linspace_negative_periods_raises():
+    with pytest.raises(ValueError, match="must be non-negative"):
+        pd.date_range("2020-01-01", "2021-01-01", periods=-1)
 
 
 class TestDateRangeUnitInference:

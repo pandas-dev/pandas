@@ -375,6 +375,23 @@ def test_dataframe_from_series_ea_dtype(copy, dtype, as_dict):
     tm.assert_series_equal(ser, ser_orig)
 
 
+@pytest.mark.parametrize("as_dict", [False, True], ids=["series", "dict"])
+@pytest.mark.parametrize("dtype", ["datetime64[ns, UTC]", "period[D]"])
+@pytest.mark.parametrize("copy", [False, None, True])
+def test_dataframe_from_named_series_2d_ea(copy, dtype, as_dict):
+    # GH#73374
+    ser = pd.Series(["2020-01-01", "2020-01-02"], dtype=dtype, name="a")
+    ser_orig = ser.copy()
+    df = pd.DataFrame({"a": ser} if as_dict else ser, copy=copy)
+
+    # copy=None copies only for dict input
+    copies = copy or (copy is None and as_dict)
+    assert np.shares_memory(get_array(df, "a"), get_array(ser)) is (not copies)
+
+    df.iloc[0, 0] = df.iloc[1, 0]
+    tm.assert_series_equal(ser, ser_orig)
+
+
 def test_dataframe_from_datetime_array_arrow_dtype():
     # GH#52338
     pytest.importorskip("pyarrow")
@@ -392,6 +409,17 @@ def test_dataframe_from_object_array_python_string_dtype():
 
     df.iloc[0, 0] = "z"
     assert arr.tolist() == ["a", "b"]
+
+
+@pytest.mark.parametrize("copy", [False, None, True])
+def test_dataframe_from_dict_of_object_array_inferred_python_string(copy):
+    # GH#73107 inferring python-storage str from arr can wrap it
+    arr = np.array(["a", "b"], dtype=object)
+    with pd.option_context("mode.string_storage", "python"):
+        df = pd.DataFrame({"a": arr, "b": arr}, copy=copy)
+
+    df.iloc[0, 0] = "z"
+    assert (arr[0] == "z") is (copy is False)
 
 
 @pytest.mark.parametrize(
