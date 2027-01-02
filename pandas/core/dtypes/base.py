@@ -57,6 +57,7 @@ class ExtensionDtype:
 
     Attributes
     ----------
+    index_class
     kind
     na_value
     name
