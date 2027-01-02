@@ -31,6 +31,15 @@ body:
     validations:
       required: true
   - type: textarea
+    id: discovery
+    attributes:
+      label: How did you run into this issue?
+      description: >
+        Describe how you ran into this issue: what you were trying to do, and how the issue showed up.
+        Reports of issues not encountered in practice are discouraged.
+    validations:
+      required: true
+  - type: textarea
     id: version
     attributes:
       label: Installed Versions
@@ -53,3 +62,12 @@ body:
       description: >
         If applicable, please provide the prior version of pandas and output
         of the same reproducible example where the performance issue did not exist.
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Working on this issue
+      description: >
+        Please wait until the issue is assigned to you before opening a pull request.
+      options:
+        - label: >
+            I would like to work on this issue.

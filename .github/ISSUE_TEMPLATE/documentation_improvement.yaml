@@ -40,3 +40,12 @@ body:
         Please explain the suggested fix and **why** it's better than the existing documentation
     validations:
       required: true
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Working on this issue
+      description: >
+        Please wait until the issue is assigned to you before opening a pull request.
+      options:
+        - label: >
+            I would like to work on this issue.

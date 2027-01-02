@@ -71,3 +71,12 @@ body:
       description: >
         Please provide any relevant GitHub issues, code examples or references that help describe and support
         the feature request.
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Working on this issue
+      description: >
+        Please wait until the issue is assigned to you before opening a pull request.
+      options:
+        - label: >
+            I would like to work on this issue.
