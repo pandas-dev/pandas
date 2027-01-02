@@ -2198,16 +2198,17 @@ class TestTSPlot:
         assert ax1.get_xlim() == expected
         assert ax2.get_xlim() == expected
 
-    def test_sharex_no_extra_minor_ticks(self):
-        # GH#39305 hiding interior labels should not enable minor ticks
+    @pytest.mark.parametrize("minor_visible", [True, False])
+    def test_sharex_preserves_minor_ticks(self, minor_visible):
+        # GH#39305 hiding interior labels should not change the minor tick setting
         idx = pd.to_datetime(["2018-01-01", "2018-01-02", "2018-01-04"])
         df = pd.DataFrame({"a": range(3), "b": range(3)}, index=idx)
-        with mpl.rc_context({"xtick.minor.visible": False}):
+        with mpl.rc_context({"xtick.minor.visible": minor_visible}):
             top, bottom = df.plot(subplots=True, sharex=True)
-            assert not top.get_xticklabels()
+            assert not top.get_xticklabels(which="both")
             assert bottom.get_xticklabels()
             for ax in (top, bottom):
-                assert len(ax.get_xticks(minor=True)) == 0
+                assert (len(ax.get_xticks(minor=True)) > 0) is minor_visible
                 assert len(ax.get_xticks()) > 0
 
     def test_regular_ts_sharex_xlim_other_freq(self):
