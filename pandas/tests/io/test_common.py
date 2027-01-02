@@ -23,6 +23,7 @@ import numpy as np
 import pytest
 
 from pandas.compat import (
+    PY314,
     WASM,
     is_platform_windows,
 )
@@ -126,8 +127,8 @@ bar2,12,13,14,15
             ("memory://name?tag.zip", "zip"),
             ("memory://archive.zip?sig=abc", None),
             ("memory://archive.zip#frag", None),
-            ("file:///tmp/data?draft.csv.gz", "gzip"),
-            ("file:///tmp/data.csv.gz?draft", None),
+            ("file:///tmp/data%3Fdraft.csv.gz", "gzip"),
+            ("file:///tmp/data.csv.gz%3Fdraft", None),
             ("ftp://example.com/data?draft.csv.gz", "gzip"),
             ("ftp://example.com/data.csv.gz?draft", None),
             ("https://example.com/data.csv?sig=abc", None),
@@ -627,10 +628,23 @@ def test_to_csv_file_url_query(tmp_path):
 
 
 @pytest.mark.skipif(is_platform_windows(), reason="'?' is not valid in a file name")
-def test_read_csv_file_url_compression_with_question_mark(tmp_path):
-    # GH#72546 urllib reads the question mark as part of the local file name
+@pytest.mark.parametrize(
+    "raw_query",
+    [
+        False,
+        pytest.param(
+            True,
+            marks=pytest.mark.skipif(
+                PY314, reason="urllib discards file URL queries starting in Python 3.14"
+            ),
+        ),
+    ],
+)
+def test_read_csv_file_url_compression_with_question_mark(tmp_path, raw_query):
+    # GH#72546 urllib treated a raw question mark as part of the local filename
+    # before Python 3.14. Percent-encoded filenames work across versions.
     path = tmp_path / "data?draft.csv.gz"
-    url = (tmp_path / "data").as_uri() + "?draft.csv.gz"
+    url = (tmp_path / "data").as_uri() + "?draft.csv.gz" if raw_query else path.as_uri()
     df = pd.DataFrame({"a": [1, 2]})
     df.to_csv(path, index=False)
 
