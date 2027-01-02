@@ -24,6 +24,7 @@ import numpy as np
 import pytest
 
 from pandas.compat import (
+    PY314,
     WASM,
     is_platform_windows,
 )
@@ -113,6 +114,53 @@ bar2,12,13,14,15
         path = path_type("foo/bar.csv" + extension)
         compression = icom.infer_compression(path, compression="infer")
         assert compression == expected
+
+    @pytest.mark.parametrize(
+        "url, expected",
+        [
+            ("http://example.com/data.csv.gz?sig=abc", "gzip"),
+            ("https://example.com/data.csv.gz", "gzip"),
+            ("https://example.com/data.csv.gz?sig=abc", "gzip"),
+            ("https://example.com/data.csv.gz?sig=abc#fragment", "gzip"),
+            ("https://example.com/data.csv.bz2?download=1", "bz2"),
+            ("s3://bucket/data.csv.zip?versionId=123", "zip"),
+            ("memory://archive.zip", "zip"),
+            ("memory://name?tag.zip", "zip"),
+            ("memory://archive.zip?sig=abc", None),
+            ("memory://archive.zip#frag", None),
+            ("file:///tmp/data%3Fdraft.csv.gz", "gzip"),
+            ("file:///tmp/data.csv.gz%3Fdraft", None),
+            ("ftp://example.com/data?draft.csv.gz", "gzip"),
+            ("ftp://example.com/data.csv.gz?draft", None),
+            ("https://example.com/data.csv?sig=abc", None),
+        ],
+    )
+    def test_infer_compression_from_url_path(self, url, expected):
+        # GH#72546 query and fragment semantics depend on the storage protocol
+        assert icom.infer_compression(url, compression="infer") == expected
+
+    @pytest.mark.parametrize(
+        "path", ["data?draft.csv.gz", "data#draft.csv.gz", "//[pending]/data.csv.gz"]
+    )
+    def test_infer_compression_local_path_special_characters(self, path):
+        assert icom.infer_compression(path, compression="infer") == "gzip"
+
+    @pytest.mark.parametrize("scheme", ["s3", "s3a", "s3n"])
+    @pytest.mark.parametrize(
+        "name, expected",
+        [
+            ("data#v1.csv.gz", "gzip"),
+            ("data?tag.csv.gz", "gzip"),
+            ("data#v1.csv.gz?versionId=123", "gzip"),
+            ("data.csv.gz#v1", None),
+            ("data.csv.gz?ordinary", None),
+        ],
+    )
+    def test_infer_compression_from_s3_url_key(self, scheme, name, expected):
+        # GH#72546 s3fs split_path partitions on "?versionId="; literal "#" and
+        # other "?" characters belong to the key
+        url = f"{scheme}://bucket/{name}"
+        assert icom.infer_compression(url, compression="infer") == expected
 
     @pytest.mark.parametrize("path_type", [str, CustomFSPath, Path])
     def test_get_handle_with_path(self, path_type):
@@ -578,6 +626,30 @@ def test_to_csv_file_url_query(tmp_path):
     df.to_csv(url)
 
     tm.assert_frame_equal(pd.read_csv(url, index_col=0), df)
+
+
+@pytest.mark.skipif(is_platform_windows(), reason="'?' is not valid in a file name")
+@pytest.mark.parametrize(
+    "raw_query",
+    [
+        False,
+        pytest.param(
+            True,
+            marks=pytest.mark.skipif(
+                PY314, reason="urllib discards file URL queries starting in Python 3.14"
+            ),
+        ),
+    ],
+)
+def test_read_csv_file_url_compression_with_question_mark(tmp_path, raw_query):
+    # GH#72546 urllib treated a raw question mark as part of the local filename
+    # before Python 3.14. Percent-encoded filenames work across versions.
+    path = tmp_path / "data?draft.csv.gz"
+    url = (tmp_path / "data").as_uri() + "?draft.csv.gz" if raw_query else path.as_uri()
+    df = pd.DataFrame({"a": [1, 2]})
+    df.to_csv(path, index=False)
+
+    tm.assert_frame_equal(pd.read_csv(url), df)
 
 
 @pytest.mark.parametrize("url_prefix", ["file://127.0.0.1", "http://127.0.0.1:1"])

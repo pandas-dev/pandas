@@ -682,7 +682,16 @@ def infer_compression(
             # Cannot infer compression of a buffer, assume no compression
             return None
 
-        # Infer compression from the filename/URL extension
+        # Only HTTP(S) URLs have query strings that should be ignored here.
+        # Other protocols (including file:// and fsspec) can treat '?' as part
+        # of the filename or object key.
+        lower_path = filepath_or_buffer.lower()
+        if lower_path.startswith(("http://", "https://")):
+            filepath_or_buffer = urlsplit(filepath_or_buffer).path
+        elif lower_path.startswith(("s3://", "s3a://", "s3n://")):
+            # s3fs split_path partitions off the version ID, but other '?' and
+            # '#' characters may belong to the key.
+            filepath_or_buffer = filepath_or_buffer.split("?versionId=", 1)[0]
         for extension, compression in extension_to_compression.items():
             if filepath_or_buffer.lower().endswith(extension):
                 return compression
