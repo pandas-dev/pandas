@@ -711,8 +711,8 @@ def array_to_datetime_with_tz(
                 #  vectorized call below. Other cases go per-element:
                 #  - "now"/"today" need tz at parse time
                 #  - ints/floats are UTC epochs, never localized
-                #  - datetime/date resolve ambiguous/nonexistent wall
-                #    times via `fold` instead of raising
+                #  - datetime/date resolve ambiguous wall times via `fold`
+                #    instead of raising (nonexistent wall times still raise)
                 tsobj = convert_to_tsobject(
                     item,
                     tz=None,
@@ -725,9 +725,10 @@ def array_to_datetime_with_tz(
                 # aware strings come back with tzinfo set and value in UTC
                 is_wall = tsobj.tzinfo is None
                 if is_wall and tsobj.parsed_by_dateutil:
-                    # dateutil-parsed strings resolve ambiguous/nonexistent
-                    #  wall times via `fold` like datetime objects, so
-                    #  rebuild the datetime and localize it per-element
+                    # dateutil-parsed strings resolve ambiguous wall times via
+                    #  `fold` like datetime objects (nonexistent wall times
+                    #  still raise), so rebuild the datetime and localize it
+                    #  per-element
                     dt = datetime(
                         tsobj.dts.year, tsobj.dts.month, tsobj.dts.day,
                         tsobj.dts.hour, tsobj.dts.min, tsobj.dts.sec,

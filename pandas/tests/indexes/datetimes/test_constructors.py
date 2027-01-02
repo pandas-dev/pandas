@@ -1364,20 +1364,21 @@ def test_dti_freq_validation_wall_time_dst():
 @pytest.mark.parametrize(
     "tz", [zoneinfo.ZoneInfo("America/New_York"), gettz("America/New_York")]
 )
-@pytest.mark.parametrize(
-    "dtstr",
-    [
-        "11/5/2023 01:30",  # DST-ambiguous wall time
-        "3/12/2023 02:30",  # nonexistent wall time
-    ],
-)
-def test_dti_noniso_dst_transition_matches_timestamp(dtstr, tz):
-    # GH#66123 dateutil-parsed (non-ISO) strings at ambiguous/nonexistent
-    #  wall times resolve via fold=0 like Timestamp and datetime objects,
-    #  rather than raising like ISO strings
-    expected = pd.Timestamp(dtstr, tz=tz)
-    result = pd.DatetimeIndex([dtstr], tz=tz)
+def test_dti_noniso_dst_transition_matches_timestamp(tz):
+    # GH#66123 dateutil-parsed (non-ISO) strings at ambiguous wall times
+    #  resolve via fold=0 like Timestamp and datetime objects, while nonexistent
+    #  wall times raise in both Timestamp and DatetimeIndex (GH#54702, GH#41072)
+    ambig = "11/5/2023 01:30"
+    expected = pd.Timestamp(ambig, tz=tz)
+    result = pd.DatetimeIndex([ambig], tz=tz)
     assert result[0] == expected
+
+    nonexistent = "3/12/2023 02:30"
+    msg = "2023-03-12 02:30:00 is a nonexistent time due to daylight savings time"
+    with pytest.raises(ValueError, match=msg):
+        pd.Timestamp(nonexistent, tz=tz)
+    with pytest.raises(ValueError, match=msg):
+        pd.DatetimeIndex([nonexistent], tz=tz)
 
 
 def test_dti_noniso_ambiguous_pytz_raises():

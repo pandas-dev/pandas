@@ -13,6 +13,7 @@ cdef bint is_zoneinfo(tzinfo tz)
 cdef bint treat_tz_as_zoneinfo(tzinfo tz)
 
 cdef bint treat_tz_as_pytz(tzinfo tz)
+cdef bint treat_tz_as_dateutil(tzinfo tz)
 
 cpdef bint tz_compare(tzinfo start, tzinfo end)
 cpdef object get_timezone(tzinfo tz)

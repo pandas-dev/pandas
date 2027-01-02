@@ -85,8 +85,12 @@ from pandas._libs.tslibs.parsing cimport (
 from pandas._libs.tslibs.timestamps cimport _Timestamp
 from pandas._libs.tslibs.timezones cimport (
     get_utcoffset,
+    is_fixed_offset,
     is_utc,
+    treat_tz_as_dateutil,
     treat_tz_as_pytz,
+    treat_tz_as_zoneinfo,
+    utc_stdlib,
 )
 from pandas._libs.tslibs.tzconversion cimport (
     Localizer,
@@ -648,7 +652,7 @@ cdef _TSObject convert_datetime_to_tsobject(
             pydatetime_to_dtstruct(ts, &obj.dts)
             obj.tzinfo = ts.tzinfo
         elif not is_utc(tz):
-            ts = _localize_pydatetime(ts, tz)
+            ts = _localize_pydatetime(ts, tz, nanos)
             pydatetime_to_dtstruct(ts, &obj.dts)
             obj.tzinfo = ts.tzinfo
         else:
@@ -944,7 +948,19 @@ cdef int _localize_tso(_TSObject obj, tzinfo tz, NPY_DATETIMEUNIT reso) except -
     return 1
 
 
-cdef datetime _localize_pydatetime(datetime dt, tzinfo tz):
+cdef inline bint _same_wall_time(datetime a, datetime b) noexcept:
+    return (
+        a.year == b.year
+        and a.month == b.month
+        and a.day == b.day
+        and a.hour == b.hour
+        and a.minute == b.minute
+        and a.second == b.second
+        and a.microsecond == b.microsecond
+    )
+
+
+cdef datetime _localize_pydatetime(datetime dt, tzinfo tz, int32_t nanos=0):
     """
     Take a datetime/Timestamp in UTC and localizes to timezone tz.
 
@@ -952,6 +968,10 @@ cdef datetime _localize_pydatetime(datetime dt, tzinfo tz):
         identically, i.e. discards nanos from Timestamps.
         It also assumes that the `tz` input is not None.
     """
+    cdef:
+        datetime result, probe, roundtrip
+        str stamp
+
     if treat_tz_as_pytz(tz):
         import pytz
 
@@ -963,7 +983,47 @@ cdef datetime _localize_pydatetime(datetime dt, tzinfo tz):
             # As of pandas 3.0, we raise ValueErrors instead of pytz exceptions
             raise ValueError(str(err)) from err
     else:
-        return dt.replace(tzinfo=tz)
+        result = dt.replace(tzinfo=tz)
+        if not is_utc(tz) and (
+            treat_tz_as_zoneinfo(tz)
+            or (treat_tz_as_dateutil(tz) and not is_fixed_offset(tz))
+        ):
+            if type(dt) is datetime:
+                probe = result
+            else:
+                probe = datetime(
+                    dt.year, dt.month, dt.day,
+                    dt.hour, dt.minute, dt.second, dt.microsecond,
+                    tz, fold=dt.fold,
+                )
+            try:
+                roundtrip = probe.astimezone(utc_stdlib).astimezone(tz)
+            except OverflowError:
+                pass
+            else:
+                if not _same_wall_time(roundtrip, dt):
+                    # Check the other fold too: e.g. dateutil 2.9 negative DST
+                    # (Europe/Dublin) can fail the round-trip on fold=0 only.
+                    try:
+                        roundtrip = probe.replace(fold=1 - dt.fold).astimezone(
+                            utc_stdlib
+                        ).astimezone(tz)
+                    except OverflowError:
+                        pass
+                    if not _same_wall_time(roundtrip, dt):
+                        if nanos:
+                            stamp = (
+                                f"{dt.year:04d}-{dt.month:02d}-{dt.day:02d} "
+                                f"{dt.hour:02d}:{dt.minute:02d}:{dt.second:02d}."
+                                f"{dt.microsecond:06d}{nanos:03d}"
+                            )
+                        else:
+                            stamp = str(dt)
+                        raise ValueError(
+                            f"{stamp} is a nonexistent time due to daylight savings "
+                            "time. Try using the 'nonexistent' argument."
+                        )
+        return result
 
 
 cpdef inline datetime localize_pydatetime(datetime dt, tzinfo tz):
