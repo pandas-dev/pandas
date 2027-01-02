@@ -17417,6 +17417,11 @@ class DataFrame(NDFrame, OpsMixin):
         df = self
         if numeric_only:
             df = _get_data()
+        arrow_reduction = (
+            name in ("any", "all")
+            and not skipna
+            and any(isinstance(dtype, ArrowDtype) for dtype in df._blk_dtypes)
+        )
         if axis is None:
             dtype = find_common_type(df._blk_dtypes)
             if isinstance(dtype, ExtensionDtype):
@@ -17488,6 +17493,15 @@ class DataFrame(NDFrame, OpsMixin):
                         min_count=kwds.get("min_count", 0),
                     )
                 dtype = find_common_type(df._blk_dtypes)
+                if (
+                    arrow_reduction
+                    and dtype == object
+                    and all(
+                        isinstance(dt, (ArrowDtype, BaseMaskedDtype)) and dt.kind == "b"
+                        for dt in df._blk_dtypes
+                    )
+                ):
+                    dtype = pandas_dtype("boolean")
                 if isinstance(dtype, ExtensionDtype):
                     # GH#54341: fastpath for EA-backed axis=1 reductions.
                     # Flatten the frame into a 1D EA and call _groupby_op
@@ -17577,7 +17591,9 @@ class DataFrame(NDFrame, OpsMixin):
         res = df._mgr.reduce(blk_func)
         out = df._constructor_from_mgr(res, axes=res.axes).iloc[0]
         out.name = None
-        if out_dtype is not None and out.dtype != "boolean":
+        if arrow_reduction and out.dtype == object:
+            out = out.astype("boolean")
+        if out_dtype is not None and out.dtype != "boolean" and not arrow_reduction:
             out = out.astype(out_dtype)
         elif name not in ["any", "all"] and any(
             dtype == object for dtype in df._blk_dtypes

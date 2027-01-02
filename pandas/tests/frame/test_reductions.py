@@ -1582,6 +1582,8 @@ class TestDataFrameAnalytics:
             "UInt64",
             "Float32",
             "Float64",
+            pytest.param("bool[pyarrow]", marks=td.skip_if_no("pyarrow")),
+            pytest.param("int64[pyarrow]", marks=td.skip_if_no("pyarrow")),
         ],
     )
     @pytest.mark.parametrize(
@@ -1592,17 +1594,20 @@ class TestDataFrameAnalytics:
             ([None, None], "any", pd.NA),
             ([None, None], "all", pd.NA),
             ([True, None], "any", True),
+            ([False, False], "any", False),
+            ([True, True], "all", True),
         ],
     )
     def test_any_all_skipna_false_nullable(self, dtype, data, op, expected_value):
         # GH#65710
-        if dtype != "boolean":
+        if dtype not in ("boolean", "bool[pyarrow]"):
             data = [(0 if v is False else 1 if v is True else None) for v in data]
         arr = pd.array(data, dtype=dtype)
         df = pd.DataFrame({"a": arr})
 
         result = getattr(df, op)(skipna=False)
-        expected = pd.Series([expected_value], index=["a"], dtype="boolean")
+        expected_dtype = "bool[pyarrow]" if "pyarrow" in dtype else "boolean"
+        expected = pd.Series([expected_value], index=["a"], dtype=expected_dtype)
         tm.assert_series_equal(result, expected)
 
         ser_result = getattr(pd.Series(arr), op)(skipna=False)
@@ -3136,7 +3141,12 @@ def test_numeric_ea_axis_1_overflow(method, dtype, expected_dtype):
 
 
 @pytest.mark.parametrize(
-    "dtype", ["boolean", pytest.param("bool[pyarrow]", marks=td.skip_if_no("pyarrow"))]
+    "dtype, other_dtype",
+    [
+        ("boolean", "boolean"),
+        pytest.param("bool[pyarrow]", "bool[pyarrow]", marks=td.skip_if_no("pyarrow")),
+        pytest.param("boolean", "bool[pyarrow]", marks=td.skip_if_no("pyarrow")),
+    ],
 )
 @pytest.mark.parametrize(
     "op, expected",
@@ -3145,14 +3155,49 @@ def test_numeric_ea_axis_1_overflow(method, dtype, expected_dtype):
         ("all", [pd.NA, False, pd.NA, True, False]),
     ],
 )
-def test_any_all_axis_1_skipna_false_kleene(dtype, op, expected):
-    # GH#57171
+def test_any_all_axis_1_skipna_false_kleene(dtype, other_dtype, op, expected):
+    # GH#57171, GH#70685
     df = pd.DataFrame(
-        {"a": [True, False, None, True, False], "b": [None, None, None, True, False]},
-        dtype=dtype,
+        {
+            "a": pd.array([True, False, None, True, False], dtype=dtype),
+            "b": pd.array([None, None, None, True, False], dtype=other_dtype),
+        }
     )
     result = getattr(df, op)(axis=1, skipna=False)
     tm.assert_series_equal(result, pd.Series(expected, dtype=dtype))
+
+
+@td.skip_if_no("pyarrow")
+@pytest.mark.parametrize(
+    "op, dtype, value, other_dtype, other, expected, scalar",
+    [
+        ("any", "bool[pyarrow]", False, "boolean", [False, None], pd.NA, pd.NA),
+        ("any", "bool[pyarrow]", False, "boolean", [False, True], True, True),
+        ("all", "bool[pyarrow]", True, "boolean", [True, True], True, pd.NA),
+        ("all", "bool[pyarrow]", True, "boolean", [True, False], False, False),
+        ("any", "int64[pyarrow]", 0, "Int64", [0, 0], False, pd.NA),
+        ("any", "bool[pyarrow]", False, "Int64", [0, 0], False, pd.NA),
+    ],
+)
+def test_any_all_mixed_arrow_skipna_false(
+    op, dtype, value, other_dtype, other, expected, scalar
+):
+    # GH#70685: the other column can determine the overall result.
+    df = pd.DataFrame(
+        {
+            "a": pd.array([value, None], dtype=dtype),
+            "b": pd.array(other, dtype=other_dtype),
+        }
+    )
+    result = getattr(df, op)(skipna=False)
+    expected = pd.Series([pd.NA, expected], index=df.columns, dtype="boolean")
+    tm.assert_series_equal(result, expected)
+
+    result = getattr(df, op)(axis=None, skipna=False)
+    if scalar is pd.NA:
+        assert result is pd.NA
+    else:
+        assert result == scalar
 
 
 @pytest.mark.parametrize("dtype", ["Int64", "int64[pyarrow]"])
