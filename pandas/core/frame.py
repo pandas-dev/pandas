@@ -4635,7 +4635,7 @@ class DataFrame(NDFrame, OpsMixin):
             values = self._get_column_array(col)
             return maybe_unbox_numpy_scalar(values[index], object_with_dtype=values)
 
-        series = self._ixs(self._get_column_loc(col), axis=1)
+        series = self._ixs(self._get_column_loc(col), axis=1)  # type: ignore[arg-type]
 
         if not isinstance(self.index, MultiIndex):
             # CategoricalIndex: Trying to use the engine fastpath may give incorrect
@@ -5179,7 +5179,7 @@ class DataFrame(NDFrame, OpsMixin):
 
             self._mgr = self._mgr.reindex_axis(index_copy, axis=1, fill_value=np.nan)
 
-    def _get_column_loc(self, col):
+    def _get_column_loc(self, col: Hashable) -> int | slice | np.ndarray:
         """
         Like ``self.columns.get_loc``, but a partial MultiIndex key matching a single
         column whose remaining levels are all "" gives that column's position.

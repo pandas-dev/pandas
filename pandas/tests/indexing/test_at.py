@@ -95,6 +95,15 @@ def test_at_multiindex_columns_empty_level(columns, key, index):
     assert df[key].tolist() == [[7, 8, 9], "b"]
 
 
+def test_at_setitem_multiindex_columns_partial_key_multiple_matches():
+    # GH#48657 - ("q", "") is not singled out when "q" matches other columns too
+    columns = pd.MultiIndex.from_tuples([("A", "b"), ("q", ""), ("q", "r")])
+    df = pd.DataFrame([[0, 1, 2]], columns=columns)
+    df.at[0, "q"] = 99
+    expected = pd.DataFrame([[0, 99, 99]], columns=columns)
+    tm.assert_frame_equal(df, expected)
+
+
 def test_at_incompatible_type_decimal():
     # GH#22740 - .at should not silently discard incompatible type
     df = pd.DataFrame({"A": [1, 2, 3]})
