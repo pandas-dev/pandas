@@ -459,10 +459,17 @@ def _nbins_to_bins(x_idx: Index, nbins: int, right: bool) -> Index:
             )
         else:
             fmax = np.finfo(float).max
-            if isinstance(mn, (float, np.floating)) and np.isfinite(mn):
-                delta = 0.001 * abs(mn) if mn != 0 else 0.001
-                mn = -fmax if mn < -fmax + delta else mn - delta
-                mx = fmax if mx > fmax - delta else mx + delta
+            if (
+                isinstance(mn, (float, np.floating))
+                and isinstance(mx, (float, np.floating))
+                and np.isfinite(mn)
+                and np.isfinite(mx)
+            ):
+                mn_f = float(mn)
+                mx_f = float(mx)
+                delta = 0.001 * abs(mn_f) if mn_f != 0 else 0.001
+                mn = -fmax if mn_f < -fmax + delta else mn_f - delta
+                mx = fmax if mx_f > fmax - delta else mx_f + delta
             else:
                 mn -= 0.001 * abs(mn) if mn != 0 else 0.001  # type: ignore[operator, arg-type]
                 mx += 0.001 * abs(mx) if mx != 0 else 0.001  # type: ignore[operator, arg-type]
@@ -486,19 +493,18 @@ def _nbins_to_bins(x_idx: Index, nbins: int, right: bool) -> Index:
             # would leave the extreme value on the open edge of its bin
             unit = cast("TimeUnit", unit)
             adj = max(adj, Timedelta(1, unit=unit).as_unit(unit))
+        elif (
+            isinstance(mn, (float, np.floating))
+            and isinstance(mx, (float, np.floating))
+            and np.isfinite(mn)
+            and np.isfinite(mx)
+            and (mx / 2 - mn / 2) > fmax / 2
+        ):
+            bins = np.linspace(mn / 2, mx / 2, nbins + 1, endpoint=True) * 2
+            adj = mx * 0.001 - mn * 0.001
         else:
-            if (
-                isinstance(mn, (float, np.floating))
-                and isinstance(mx, (float, np.floating))
-                and np.isfinite(mn)
-                and np.isfinite(mx)
-                and (mx / 2 - mn / 2) > fmax / 2
-            ):
-                bins = np.linspace(mn / 2, mx / 2, nbins + 1, endpoint=True) * 2
-                adj = mx * 0.001 - mn * 0.001  # type: ignore[operator]
-            else:
-                bins = np.linspace(mn, mx, nbins + 1, endpoint=True)  # type: ignore[call-overload]
-                adj = (mx - mn) * 0.001  # type: ignore[operator]  # 0.1% of the range
+            bins = np.linspace(mn, mx, nbins + 1, endpoint=True)  # type: ignore[call-overload]
+            adj = (mx - mn) * 0.001  # type: ignore[operator]  # 0.1% of the range
         if right:
             edge = bins[0]
             if isinstance(edge, (float, np.floating)) and np.isfinite(edge):
