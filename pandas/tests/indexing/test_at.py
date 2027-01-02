@@ -67,6 +67,43 @@ def test_at_multiindex_partial_date_string():
     tm.assert_series_equal(result, expected)
 
 
+@pytest.mark.parametrize(
+    "columns, key",
+    [
+        ([("A", "b"), ("A", "n"), ("q", "")], "q"),
+        ([("A", "b", "c"), ("A", "b", "d"), ("q", "", "")], "q"),
+        ([("A", "b", "c"), ("A", "b", "d"), ("q", "r", "")], ("q", "r")),
+    ],
+)
+@pytest.mark.parametrize(
+    "index", [[0, 1], pd.MultiIndex.from_tuples([("x", 0), ("x", 1)])]
+)
+def test_at_multiindex_columns_empty_level(columns, key, index):
+    # GH#48657 - trailing empty levels can be omitted from the column key
+    df = pd.DataFrame(
+        [[1, 2, "a"], [3, 4, "b"]],
+        index=index,
+        columns=pd.MultiIndex.from_tuples(columns),
+        dtype=object,
+    )
+    row = df.index[0]
+    assert df.at[row, key] == "a"
+
+    # a list is stored in the cell, as with a full column key
+    df.at[row, key] = [7, 8, 9]
+    assert df.at[row, key] == [7, 8, 9]
+    assert df[key].tolist() == [[7, 8, 9], "b"]
+
+
+def test_at_setitem_multiindex_columns_partial_key_multiple_matches():
+    # GH#48657 - ("q", "") is not singled out when "q" matches other columns too
+    columns = pd.MultiIndex.from_tuples([("A", "b"), ("q", ""), ("q", "r")])
+    df = pd.DataFrame([[0, 1, 2]], columns=columns)
+    df.at[0, "q"] = 99
+    expected = pd.DataFrame([[0, 99, 99]], columns=columns)
+    tm.assert_frame_equal(df, expected)
+
+
 def test_at_incompatible_type_decimal():
     # GH#22740 - .at should not silently discard incompatible type
     df = pd.DataFrame({"A": [1, 2, 3]})

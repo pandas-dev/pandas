@@ -4635,7 +4635,7 @@ class DataFrame(NDFrame, OpsMixin):
             values = self._get_column_array(col)
             return maybe_unbox_numpy_scalar(values[index], object_with_dtype=values)
 
-        series = self._get_item(col)
+        series = self._ixs(self._get_column_loc(col), axis=1)  # type: ignore[arg-type]
 
         if not isinstance(self.index, MultiIndex):
             # CategoricalIndex: Trying to use the engine fastpath may give incorrect
@@ -5133,7 +5133,7 @@ class DataFrame(NDFrame, OpsMixin):
                 icol = col
                 iindex = cast("int", index)
             else:
-                icol = self.columns.get_loc(col)
+                icol = self._get_column_loc(col)
                 iindex = self.index.get_loc(index)  # type: ignore[assignment]
             self._mgr.column_setitem(icol, iindex, value, inplace_only=True)
 
@@ -5178,6 +5178,25 @@ class DataFrame(NDFrame, OpsMixin):
                 index_copy.name = self.index.name
 
             self._mgr = self._mgr.reindex_axis(index_copy, axis=1, fill_value=np.nan)
+
+    def _get_column_loc(self, col: Hashable) -> int | slice | np.ndarray:
+        """
+        Like ``self.columns.get_loc``, but a partial MultiIndex key matching a single
+        column whose remaining levels are all "" gives that column's position.
+        """
+        loc = self.columns.get_loc(col)
+        if (
+            isinstance(self.columns, MultiIndex)
+            and not is_integer(loc)
+            and not isinstance(col, slice)
+            and len(self.columns[loc]) == 1
+        ):
+            # GH#48657
+            key = col if isinstance(col, tuple) else (col,)
+            key += ("",) * (self.columns.nlevels - len(key))
+            if key in self.columns:
+                return self.columns.get_loc(key)
+        return loc
 
     def _get_item(self, item: Hashable) -> Series:
         loc = self.columns.get_loc(item)
