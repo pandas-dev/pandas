@@ -521,7 +521,9 @@ def test_frame_reduction_keeps_datetime64_dtype():
         ("sem", {}),
         ("sem", {"ddof": 0}),
         ("skew", {}),
+        ("skew", {"bias": True}),
         ("kurt", {}),
+        ("kurt", {"bias": True}),
     ],
 )
 @pytest.mark.parametrize("fill_value", [0, np.nan])
@@ -536,6 +538,16 @@ def test_reductions_without_sparse_kernel_match_dense(name, kwargs, skipna, fill
     )
     result = getattr(pd.Series(arr), name)(skipna=skipna, **kwargs)
     assert result == pytest.approx(expected, nan_ok=True)
+
+
+@pytest.mark.parametrize("name", ["skew", "kurt"])
+@pytest.mark.parametrize("bias", [None, "yes", 1])
+def test_skew_kurt_bias_not_bool_raises(name, bias):
+    # GH#54556
+    arr = SparseArray([1.0, 2.0, 10.0])
+    msg = 'For argument "bias" expected type bool'
+    with pytest.raises(ValueError, match=msg):
+        getattr(arr, name)(bias=bias)
 
 
 def test_frame_prod():

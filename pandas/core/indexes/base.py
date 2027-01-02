@@ -74,6 +74,7 @@ from pandas.util._exceptions import (
     rewrite_exception,
 )
 from pandas.util._validators import (
+    validate_bool_kwarg,
     validate_min_count,
     validate_scalar_ascending,
 )
@@ -8872,11 +8873,14 @@ class Index(IndexOpsMixin, PandasObject):
         *,
         axis: AxisInt | None = None,
         skipna: bool = True,
+        bias: bool = False,
     ) -> Any:
         """
-        Return the unbiased skew of the values in the Index.
+        Return the skew of the values, optionally corrected for statistical bias.
 
-        Normalized by N-1.
+        By default, the result applies a correction for bias when
+        estimating from a sample. Set ``bias=True`` to skip this correction
+        and return the raw (uncorrected) value instead.
 
         Parameters
         ----------
@@ -8884,6 +8888,8 @@ class Index(IndexOpsMixin, PandasObject):
             Unused. Parameter needed for compatibility with numpy.
         skipna : bool, default True
             Exclude NA/null values when computing the result.
+        bias : bool, default False
+            If False, the calculations are corrected for statistical bias.
 
         Returns
         -------
@@ -8899,9 +8905,14 @@ class Index(IndexOpsMixin, PandasObject):
         --------
         >>> pd.Index([1, 2, 3]).skew()
         0.0
+        >>> pd.Index([1, 2, 3, 10]).skew()
+        1.763632614803888
+        >>> pd.Index([1, 2, 3, 10]).skew(bias=True)
+        1.0182337649086284
         """
         nv.validate_minmax_axis(axis)
-        result = self.array._reduce("skew", skipna=skipna)
+        validate_bool_kwarg(bias, "bias", none_allowed=False)
+        result = self.array._reduce("skew", skipna=skipna, bias=bias)
         return maybe_unbox_numpy_scalar(result, object_with_dtype=self)
 
     def kurt(
@@ -8909,12 +8920,17 @@ class Index(IndexOpsMixin, PandasObject):
         *,
         axis: AxisInt | None = None,
         skipna: bool = True,
+        bias: bool = False,
     ) -> Any:
         """
-        Return the unbiased kurtosis of the values in the Index.
+        Return the kurtosis of the values, optionally corrected for statistical bias.
 
         Kurtosis obtained using Fisher's definition of kurtosis (kurtosis of
-        normal == 0.0). Normalized by N-1.
+        normal == 0.0).
+
+        By default, the result applies a correction for bias when
+        estimating from a sample. Set ``bias=True`` to skip this correction
+        and return the raw (uncorrected) value instead.
 
         Parameters
         ----------
@@ -8922,6 +8938,8 @@ class Index(IndexOpsMixin, PandasObject):
             Unused. Parameter needed for compatibility with numpy.
         skipna : bool, default True
             Exclude NA/null values when computing the result.
+        bias : bool, default False
+            If False, the calculations are corrected for statistical bias.
 
         Returns
         -------
@@ -8937,9 +8955,12 @@ class Index(IndexOpsMixin, PandasObject):
         --------
         >>> pd.Index([1, 2, 2, 3]).kurt()
         1.5
+        >>> pd.Index([1, 2, 2, 3]).kurt(bias=True)
+        -1.0
         """
         nv.validate_minmax_axis(axis)
-        result = self.array._reduce("kurt", skipna=skipna)
+        validate_bool_kwarg(bias, "bias", none_allowed=False)
+        result = self.array._reduce("kurt", skipna=skipna, bias=bias)
         return maybe_unbox_numpy_scalar(result, object_with_dtype=self)
 
     # --------------------------------------------------------------------

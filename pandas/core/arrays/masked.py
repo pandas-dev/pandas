@@ -38,7 +38,10 @@ from pandas.errors import (
 )
 from pandas.errors.messages import INVALID_SETITEM_VALUE
 from pandas.util._exceptions import find_stack_level
-from pandas.util._validators import validate_min_count
+from pandas.util._validators import (
+    validate_bool_kwarg,
+    validate_min_count,
+)
 
 from pandas.core.dtypes.astype import (
     astype_is_view,
@@ -1940,9 +1943,17 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
         result = self._reduce("median", skipna=skipna, axis=axis, **kwargs)
         return self._wrap_reduction_result("median", result, skipna=skipna, axis=axis)
 
-    def kurt(self, *, skipna: bool = True, axis: AxisInt | None = 0, **kwargs):
+    def kurt(
+        self,
+        *,
+        skipna: bool = True,
+        axis: AxisInt | None = 0,
+        bias: bool = False,
+        **kwargs,
+    ):
         nv.validate_stat_ddof_func((), kwargs, fname="kurt")
-        result = self._reduce("kurt", skipna=skipna, axis=axis, **kwargs)
+        validate_bool_kwarg(bias, "bias", none_allowed=False)
+        result = self._reduce("kurt", skipna=skipna, axis=axis, bias=bias, **kwargs)
         return self._wrap_reduction_result("kurt", result, skipna=skipna, axis=axis)
 
     def sem(
@@ -1952,9 +1963,17 @@ class BaseMaskedArray(OpsMixin, ExtensionArray):
         result = self._reduce("sem", skipna=skipna, axis=axis, ddof=ddof, **kwargs)
         return self._wrap_reduction_result("sem", result, skipna=skipna, axis=axis)
 
-    def skew(self, *, skipna: bool = True, axis: AxisInt | None = 0, **kwargs):
+    def skew(
+        self,
+        *,
+        skipna: bool = True,
+        axis: AxisInt | None = 0,
+        bias: bool = False,
+        **kwargs,
+    ):
         nv.validate_stat_ddof_func((), kwargs, fname="skew")
-        result = self._reduce("skew", skipna=skipna, axis=axis, **kwargs)
+        validate_bool_kwarg(bias, "bias", none_allowed=False)
+        result = self._reduce("skew", skipna=skipna, axis=axis, bias=bias, **kwargs)
         return self._wrap_reduction_result("skew", result, skipna=skipna, axis=axis)
 
     def var(

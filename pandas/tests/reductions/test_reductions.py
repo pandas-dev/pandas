@@ -701,6 +701,24 @@ class TestIndexReductions:
         with pytest.raises(ValueError, match="the 'dtype' parameter is not supported"):
             idx.sum(dtype="float64")
 
+    @pytest.mark.parametrize("opname", ["skew", "kurt"])
+    @pytest.mark.parametrize("bias", [True, False])
+    def test_skew_kurt_bias_matches_series(self, opname, bias):
+        # GH#54556
+        idx = pd.Index([1.0, 2.0, 2.0, 3.0, 10.0])
+        result = getattr(idx, opname)(bias=bias)
+        expected = getattr(idx.to_series(), opname)(bias=bias)
+        tm.assert_almost_equal(result, expected)
+
+    @pytest.mark.parametrize("opname", ["skew", "kurt"])
+    @pytest.mark.parametrize("bias", [None, "yes", 1])
+    def test_skew_kurt_bias_not_bool_raises(self, opname, bias):
+        # GH#54556
+        idx = pd.Index([1.0, 2.0, 2.0, 3.0, 10.0])
+        msg = 'For argument "bias" expected type bool'
+        with pytest.raises(ValueError, match=msg):
+            getattr(idx, opname)(bias=bias)
+
     @pytest.mark.parametrize("func", [np.sum, np.prod, np.mean, np.std, np.var])
     def test_numpy_reductions_dispatch(self, func):
         # GH#50021
