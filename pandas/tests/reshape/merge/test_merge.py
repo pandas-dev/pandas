@@ -347,6 +347,35 @@ class TestMerge:
         merged = merge(left, right, left_index=True, right_on=key, how="outer")
         tm.assert_series_equal(merged["key_0"], pd.Series(key, name="key_0"))
 
+    @pytest.mark.parametrize(
+        "kwargs, msg",
+        [
+            (
+                {"left_on": pd.Index(["a", "b"]), "right_on": "a"},
+                "left DataFrame (3), got 2",
+            ),
+            (
+                {"left_on": np.arange(3), "right_on": np.array([])},
+                "right DataFrame (2), got 0",
+            ),
+            (
+                {"left_index": True, "right_on": pd.Series(range(4))},
+                "right DataFrame (2), got 4",
+            ),
+            (
+                {"left_on": ["a", pd.array([1, 2])], "right_on": ["a", "b"]},
+                "left DataFrame (3), got 2",
+            ),
+            ({"on": pd.Index([1, 2, 3])}, "right DataFrame (2), got 3"),
+        ],
+    )
+    def test_merge_array_key_wrong_length(self, kwargs, msg):
+        # GH#58279
+        left = pd.DataFrame({"a": [1, 2, 3], "b": [4, 5, 6]})
+        right = pd.DataFrame({"a": [1, 2], "b": [7, 8]})
+        with pytest.raises(ValueError, match=re.escape(msg)):
+            merge(left, right, **kwargs)
+
     def test_no_overlap_more_informative_error(self):
         dt = datetime(2011, 1, 1)
         df1 = pd.DataFrame({"x": ["a"]}, index=[dt])

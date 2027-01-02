@@ -808,6 +808,23 @@ class TestAsOfMerge:
                 trades, quotes, right_on="bid", left_index=True, right_index=True
             )
 
+    def test_by_array_wrong_length(self):
+        # GH#58279
+        left = pd.DataFrame({"t": [1, 2, 3], "a": [1, 2, 3]})
+        right = pd.DataFrame({"t": [1, 2], "b": [10, 20]})
+
+        with pytest.raises(ValueError, match=r"left DataFrame \(3\), got 2"):
+            pd.merge_asof(
+                left,
+                right,
+                on="t",
+                left_by=[np.array([1, 2])],
+                right_by=[np.array([1, 2])],
+            )
+
+        with pytest.raises(ValueError, match=r"right DataFrame \(2\), got 3"):
+            pd.merge_asof(left, right, on="t", by=[np.array([1, 2, 3])])
+
     def test_basic_left_by_right_by(self, trades, asof, quotes):
         # GH14253
         expected = asof
