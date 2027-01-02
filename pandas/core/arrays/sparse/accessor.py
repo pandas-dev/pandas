@@ -19,10 +19,7 @@ from pandas.core.accessor import (
 from pandas.core.arrays.sparse.array import SparseArray
 
 if TYPE_CHECKING:
-    from scipy.sparse import (
-        coo_matrix,
-        spmatrix,
-    )
+    from scipy.sparse import coo_array
 
     from pandas._typing import IndexLabel
 
@@ -62,10 +59,10 @@ class SparseAccessor(BaseAccessor, PandasDelegate):
 
     See Also
     --------
-    Series.sparse.to_coo : Create a scipy.sparse.coo_matrix from a Series with
+    Series.sparse.to_coo : Create a scipy.sparse.coo_array from a Series with
         MultiIndex.
     Series.sparse.from_coo : Create a Series with sparse values from a
-        scipy.sparse.coo_matrix.
+        scipy.sparse.coo_array.
 
     Examples
     --------
@@ -94,24 +91,24 @@ class SparseAccessor(BaseAccessor, PandasDelegate):
     @classmethod
     def from_coo(cls, A, dense_index: bool = False) -> Series:
         """
-        Create a Series with sparse values from a scipy.sparse.coo_matrix.
+        Create a Series with sparse values from a scipy.sparse.coo_array.
 
-        This method takes a ``scipy.sparse.coo_matrix`` (coordinate format) as input and
+        This method takes a ``scipy.sparse.coo_array`` (coordinate format) as input and
         returns a pandas ``Series`` where the non-zero elements are represented as
         sparse values. The index of the Series can either include only the coordinates
         of non-zero elements (default behavior) or the full sorted set of coordinates
-        from the matrix if ``dense_index`` is set to `True`.
+        from the array if ``dense_index`` is set to `True`.
 
         Parameters
         ----------
-        A : scipy.sparse.coo_matrix
-            The sparse matrix in coordinate format from which the sparse Series
+        A : scipy.sparse.coo_array or scipy.sparse.coo_matrix
+            The sparse array or matrix in coordinate format from which the sparse Series
             will be created.
         dense_index : bool, default False
             If False (default), the index consists of only the
-            coords of the non-null entries of the original coo_matrix.
+            coords of the non-null entries of ``A``.
             If True, the index consists of the full sorted
-            (row, col) coordinates of the coo_matrix.
+            (row, col) coordinates of ``A``.
 
         Returns
         -------
@@ -122,23 +119,23 @@ class SparseAccessor(BaseAccessor, PandasDelegate):
         --------
         DataFrame.sparse.from_spmatrix : Create a new DataFrame from a scipy sparse
             matrix.
-        scipy.sparse.coo_matrix : A sparse matrix in COOrdinate format.
+        scipy.sparse.coo_array : A sparse array in COOrdinate format.
 
         Examples
         --------
         >>> from scipy import sparse
 
-        >>> A = sparse.coo_matrix(
+        >>> A = sparse.coo_array(
         ...     ([3.0, 1.0, 2.0], ([1, 0, 0], [0, 2, 3])), shape=(3, 4)
         ... )
         >>> A
-        <COOrdinate sparse matrix of dtype 'float64'
+        <COOrdinate sparse array of dtype 'float64'
             with 3 stored elements and shape (3, 4)>
 
         >>> A.todense()
-        matrix([[0., 0., 1., 2.],
-        [3., 0., 0., 0.],
-        [0., 0., 0., 0.]])
+        array([[0., 0., 1., 2.],
+               [3., 0., 0., 0.],
+               [0., 0., 0., 0.]])
 
         >>> ss = pd.Series.sparse.from_coo(A)
         >>> ss
@@ -157,9 +154,9 @@ class SparseAccessor(BaseAccessor, PandasDelegate):
 
     def to_coo(
         self, row_levels=(0,), column_levels=(1,), sort_labels: bool = False
-    ) -> tuple[coo_matrix, list[IndexLabel], list[IndexLabel]]:
+    ) -> tuple[coo_array, list[IndexLabel], list[IndexLabel]]:
         """
-        Create a scipy.sparse.coo_matrix from a Series with MultiIndex.
+        Create a scipy.sparse.coo_array from a Series with MultiIndex.
 
         Use row_levels and column_levels to determine the row and column
         coordinates respectively. row_levels and column_levels are the names
@@ -179,8 +176,12 @@ class SparseAccessor(BaseAccessor, PandasDelegate):
 
         Returns
         -------
-        y : scipy.sparse.coo_matrix
-            The sparse matrix in coordinate format.
+        y : scipy.sparse.coo_array
+            The sparse array in coordinate format.
+
+            .. versionchanged:: 3.2.0
+                Previously a ``scipy.sparse.coo_matrix``.
+
         rows : list (row labels)
             Labels corresponding to the row coordinates.
         columns : list (column labels)
@@ -189,7 +190,7 @@ class SparseAccessor(BaseAccessor, PandasDelegate):
         See Also
         --------
         Series.sparse.from_coo : Create a Series with sparse values from a
-            scipy.sparse.coo_matrix.
+            scipy.sparse.coo_array.
 
         Examples
         --------
@@ -230,12 +231,12 @@ class SparseAccessor(BaseAccessor, PandasDelegate):
         ...     row_levels=["A", "B"], column_levels=["C", "D"], sort_labels=True
         ... )
         >>> A
-        <COOrdinate sparse matrix of dtype 'float64'
+        <COOrdinate sparse array of dtype 'float64'
             with 3 stored elements and shape (3, 4)>
         >>> A.todense()
-        matrix([[0., 0., 1., 3.],
-        [3., 0., 0., 0.],
-        [0., 0., 0., 0.]])
+        array([[0., 0., 1., 3.],
+               [3., 0., 0., 0.],
+               [0., 0., 0., 0.]])
 
         >>> rows
         [(1, 1), (1, 2), (2, 1)]
@@ -338,7 +339,7 @@ class SparseFrameAccessor(BaseAccessor, PandasDelegate):
         See Also
         --------
         DataFrame.sparse.to_coo : Return the contents of the frame as a
-            sparse SciPy COO matrix.
+            sparse SciPy COO array.
 
         Examples
         --------
@@ -409,18 +410,21 @@ class SparseFrameAccessor(BaseAccessor, PandasDelegate):
             data, index=self._parent.index, columns=self._parent.columns
         )
 
-    def to_coo(self) -> spmatrix:
+    def to_coo(self) -> coo_array:
         """
-        Return the contents of the frame as a sparse SciPy COO matrix.
+        Return the contents of the frame as a sparse SciPy COO array.
 
         This method converts the DataFrame to a scipy COO (Coordinate) sparse
-        matrix format for interoperability with scipy.sparse routines.
+        array format for interoperability with scipy.sparse routines.
 
         Returns
         -------
-        scipy.sparse.spmatrix
+        scipy.sparse.coo_array
             If the caller is heterogeneous and contains booleans or objects,
             the result will be of dtype=object. See Notes.
+
+            .. versionchanged:: 3.2.0
+                Previously a ``scipy.sparse.coo_matrix``.
 
         Raises
         ------
@@ -445,11 +449,11 @@ class SparseFrameAccessor(BaseAccessor, PandasDelegate):
         --------
         >>> df = pd.DataFrame({"A": pd.arrays.SparseArray([0, 1, 0, 1])})
         >>> df.sparse.to_coo()
-        <COOrdinate sparse matrix of dtype 'int64'
+        <COOrdinate sparse array of dtype 'int64'
             with 2 stored elements and shape (4, 1)>
         """
         import_optional_dependency("scipy")
-        from scipy.sparse import coo_matrix
+        from scipy.sparse import coo_array
 
         dtype = find_common_type(self._parent.dtypes.to_list())
         if isinstance(dtype, SparseDtype):
@@ -463,14 +467,15 @@ class SparseFrameAccessor(BaseAccessor, PandasDelegate):
                 raise ValueError("fill value must be 0 when converting to COO matrix")
 
             row = sp_arr.sp_index.indices
-            cols.append(np.repeat(col, len(row)))
+            # int32, as in sparse_series_to_coo
+            cols.append(np.repeat(np.int32(col), len(row)))
             rows.append(row)
             data.append(sp_arr.sp_values.astype(dtype, copy=False))
 
         cols_arr = np.concatenate(cols)
         rows_arr = np.concatenate(rows)
         data_arr = np.concatenate(data)
-        return coo_matrix((data_arr, (rows_arr, cols_arr)), shape=self._parent.shape)
+        return coo_array((data_arr, (rows_arr, cols_arr)), shape=self._parent.shape)
 
     @property
     def density(self) -> float:

@@ -85,7 +85,8 @@ class TestSeriesAccessor:
         A, rows, cols = ss.sparse.to_coo(
             row_levels=(0, 1), column_levels=(2, 3), sort_labels=sort_labels
         )
-        assert isinstance(A, sp_sparse.coo_matrix)
+        assert isinstance(A, sp_sparse.coo_array)
+        assert A.row.dtype == A.col.dtype == np.int32
         tm.assert_numpy_array_equal(A.toarray(), expected_A)
         assert rows == expected_rows
         assert cols == expected_cols
@@ -162,6 +163,8 @@ class TestFrameAccessor:
         result = pd.DataFrame(
             expected.toarray(), columns=columns, dtype=sp_dtype
         ).sparse.to_coo()
+        assert isinstance(result, sp_sparse.coo_array)
+        assert result.row.dtype == result.col.dtype == np.int32
         assert (result != expected).nnz == 0
 
     @pytest.mark.parametrize("fill_value", [1, np.nan, pd.NA])
@@ -194,7 +197,7 @@ class TestFrameAccessor:
 
         ser = pd.Series(1, index=midx, dtype="Sparse[int]")
         result = ser.sparse.to_coo(row_levels=["x"], column_levels=["y"])[0]
-        expected = sp_sparse.coo_matrix(
+        expected = sp_sparse.coo_array(
             (np.array([1, 1]), (np.array([0, 1]), np.array([0, 1]))), shape=(2, 2)
         )
         assert (result != expected).nnz == 0

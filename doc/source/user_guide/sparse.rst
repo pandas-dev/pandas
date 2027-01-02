@@ -193,13 +193,13 @@ Use :meth:`DataFrame.sparse.from_spmatrix` to create a :class:`DataFrame` with s
    sdf.dtypes
 
 All sparse formats are supported, but matrices that are not in Compressed Sparse Column (CSC) matrix format will be converted, copying data as needed.
-To convert a :class:`DataFrame` back to a sparse SciPy matrix in COO format, you can use the :meth:`DataFrame.sparse.to_coo` method:
+To convert a :class:`DataFrame` back to a sparse SciPy array in COO format, you can use the :meth:`DataFrame.sparse.to_coo` method:
 
 .. ipython:: python
 
    sdf.sparse.to_coo()
 
-:meth:`Series.sparse.to_coo` is implemented for transforming a :class:`Series` with sparse values indexed by a :class:`MultiIndex` to a :class:`scipy.sparse.coo_matrix`.
+:meth:`Series.sparse.to_coo` is implemented for transforming a :class:`Series` with sparse values indexed by a :class:`MultiIndex` to a :class:`scipy.sparse.coo_array`.
 
 The method requires a :class:`MultiIndex` with two or more levels.
 
@@ -233,7 +233,7 @@ In the example below, we transform the :class:`Series` to a sparse representatio
    rows
    columns
 
-Specifying different row and column labels (and not sorting them) yields a different sparse matrix:
+Specifying different row and column labels (and not sorting them) yields a different sparse array:
 
 .. ipython:: python
 
@@ -246,12 +246,12 @@ Specifying different row and column labels (and not sorting them) yields a diffe
    rows
    columns
 
-A convenience method :meth:`Series.sparse.from_coo` is implemented for creating a :class:`Series` with sparse values from a ``scipy.sparse.coo_matrix``.
+A convenience method :meth:`Series.sparse.from_coo` is implemented for creating a :class:`Series` with sparse values from a :class:`scipy.sparse.coo_array`.
 
 .. ipython:: python
 
    from scipy import sparse
-   A = sparse.coo_matrix(([3.0, 1.0, 2.0], ([1, 0, 0], [0, 2, 3])), shape=(3, 4))
+   A = sparse.coo_array(([3.0, 1.0, 2.0], ([1, 0, 0], [0, 2, 3])), shape=(3, 4))
    A
    A.todense()
 
@@ -264,8 +264,8 @@ only the non-null entries.
    ss
 
 Specifying ``dense_index=True`` will result in an index that is the Cartesian product of the
-row and columns coordinates of the matrix. Note that this will consume a significant amount of memory
-(relative to ``dense_index=False``) if the sparse matrix is large (and sparse) enough.
+row and columns coordinates of the array. Note that this will consume a significant amount of memory
+(relative to ``dense_index=False``) if the sparse array is large (and sparse) enough.
 
 .. ipython:: python
 

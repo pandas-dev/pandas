@@ -145,6 +145,22 @@ Optional libraries below the lowest tested version may still work, but are not c
 
 See :ref:`install.dependencies` and :ref:`install.optional_dependencies` for more.
 
+.. _whatsnew_320.api_breaking.sparse_to_coo:
+
+``sparse.to_coo`` returns a SciPy sparse array
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:meth:`DataFrame.sparse.to_coo` and :meth:`Series.sparse.to_coo` now return a
+:class:`scipy.sparse.coo_array` instead of a :class:`scipy.sparse.coo_matrix`,
+which SciPy 2.0 deprecates (:issue:`73229`).
+
+SciPy's sparse arrays behave differently from its sparse matrices. Most notably,
+``*`` is elementwise multiplication for arrays, but matrix multiplication for
+matrices; use ``@`` for matrix multiplication with either. See SciPy's
+`migration guide
+<https://docs.scipy.org/doc/scipy/reference/sparse.migration_to_sparray.html>`__
+for the other differences.
+
 .. _whatsnew_320.api_breaking.other:
 
 Other API changes
