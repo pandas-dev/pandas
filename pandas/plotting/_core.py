@@ -376,6 +376,14 @@ def boxplot(
     of the lines after plotting. In this case a dict containing the Lines
     making up the boxes, caps, fliers, medians, and whiskers is returned.
 
+    Colors set in ``matplotlib.rcParams``, e.g. by a style sheet, are used for
+    the elements whose color is not passed explicitly:
+    ``boxplot.boxprops.color``, ``boxplot.whiskerprops.color``,
+    ``boxplot.medianprops.color``, ``boxplot.capprops.color`` and, for the fill
+    with ``patch_artist=True``, ``patch.facecolor``. A value equal to the one in
+    ``matplotlib.rcParamsDefault`` is treated as not set, so the pandas default
+    color is used instead.
+
     Examples
     --------
 
@@ -569,6 +577,14 @@ def boxplot_frame(
     Use ``return_type='dict'`` when you want to tweak the appearance
     of the lines after plotting. In this case a dict containing the Lines
     making up the boxes, caps, fliers, medians, and whiskers is returned.
+
+    Colors set in ``matplotlib.rcParams``, e.g. by a style sheet, are used for
+    the elements whose color is not passed explicitly:
+    ``boxplot.boxprops.color``, ``boxplot.whiskerprops.color``,
+    ``boxplot.medianprops.color``, ``boxplot.capprops.color`` and, for the fill
+    with ``patch_artist=True``, ``patch.facecolor``. A value equal to the one in
+    ``matplotlib.rcParamsDefault`` is treated as not set, so the pandas default
+    color is used instead.
 
     Examples
     --------
@@ -1896,6 +1912,16 @@ class PlotAccessor(PandasObject):
         Series.plot.box : Draw a box plot from a Series object.
         matplotlib.pyplot.boxplot : Draw a box plot in matplotlib.
 
+        Notes
+        -----
+        Colors set in ``matplotlib.rcParams``, e.g. by a style sheet, are used for
+        the elements whose color is not passed explicitly, unless ``colormap`` is
+        given: ``boxplot.boxprops.color``, ``boxplot.whiskerprops.color``,
+        ``boxplot.medianprops.color``, ``boxplot.capprops.color`` and, for the fill
+        with ``patch_artist=True``, ``patch.facecolor``. A value equal to the one in
+        ``matplotlib.rcParamsDefault`` is treated as not set, so the pandas default
+        color is used instead.
+
         Examples
         --------
         Draw a box plot from a DataFrame with four columns of randomly
@@ -2023,8 +2049,18 @@ class PlotAccessor(PandasObject):
             KDE is evaluated at the points passed. If `ind` is an integer,
             `ind` number of equally spaced points are used.
         weights : NumPy array, optional
-            Weights of datapoints. This must be the same shape as datapoints.
-            If None (default), the samples are assumed to be equally weighted.
+            Weights of datapoints. If None (default), the samples are assumed
+            to be equally weighted. For a Series, this must be a one-dimensional
+            array with the same length as the Series. For a DataFrame, a
+            one-dimensional array with the same number of rows as the DataFrame
+            is applied to each column. For a DataFrame with multiple columns, a
+            two-dimensional array with the same number of rows as the DataFrame
+            can specify weights for each column; its columns correspond to the
+            plotted columns in plotting order, as non-plottable columns are
+            dropped before plotting. Missing values in the data are dropped
+            together with their corresponding weights. See
+            ``scipy.stats.gaussian_kde`` for details on weight requirements
+            and normalization.
         **kwargs
             Additional keyword arguments, such as ``ax``, ``figsize``,
             ``title`` and ``legend``, are documented in
@@ -2078,6 +2114,14 @@ class PlotAccessor(PandasObject):
 
             >>> ax = s.plot.kde(ind=[1, 2, 3, 4, 5])
 
+        Weights can be specified to adjust the contribution of each datapoint:
+
+        .. plot::
+            :context: close-figs
+
+            >>> weights = np.array([1, 2, 1, 2, 1, 1, 4])
+            >>> ax = s.plot.kde(weights=weights)
+
         For DataFrame, it works in the same way:
 
         .. plot::
@@ -2112,6 +2156,17 @@ class PlotAccessor(PandasObject):
             :context: close-figs
 
             >>> ax = df.plot.kde(ind=[1, 2, 3, 4, 5, 6])
+
+        For a DataFrame with multiple columns, weights can be specified
+        separately for each column with a two-dimensional array:
+
+        .. plot::
+            :context: close-figs
+
+            >>> weights = np.array(
+            ...     [[1, 2], [2, 1], [1, 3], [2, 1], [1, 2], [1, 1], [4, 1]]
+            ... )
+            >>> ax = df.plot.kde(weights=weights)
         """
         return self(kind="kde", bw_method=bw_method, ind=ind, weights=weights, **kwargs)
 
