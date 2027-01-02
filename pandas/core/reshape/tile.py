@@ -458,11 +458,25 @@ def _nbins_to_bins(x_idx: Index, nbins: int, right: bool) -> Index:
                 unit=unit,
             )
         else:
-            mn -= 0.001 * abs(mn) if mn != 0 else 0.001  # type: ignore[operator, arg-type]
-            mx += 0.001 * abs(mx) if mx != 0 else 0.001  # type: ignore[operator, arg-type]
+            fmax = np.finfo(float).max
+            if (
+                isinstance(mn, (float, np.floating))
+                and isinstance(mx, (float, np.floating))
+                and np.isfinite(mn)
+                and np.isfinite(mx)
+            ):
+                mn_f = float(mn)
+                mx_f = float(mx)
+                delta = 0.001 * abs(mn_f) if mn_f != 0 else 0.001
+                mn = -fmax if mn_f < -fmax + delta else mn_f - delta
+                mx = fmax if mx_f > fmax - delta else mx_f + delta
+            else:
+                mn -= 0.001 * abs(mn) if mn != 0 else 0.001  # type: ignore[operator, arg-type]
+                mx += 0.001 * abs(mx) if mx != 0 else 0.001  # type: ignore[operator, arg-type]
 
             bins = np.linspace(mn, mx, nbins + 1, endpoint=True)
     else:  # adjust end points after binning
+        fmax = np.finfo(float).max
         if _is_dt_or_td(x_idx.dtype):
             # Use DatetimeArray/TimedeltaArray method instead of linspace
 
@@ -474,25 +488,44 @@ def _nbins_to_bins(x_idx: Index, nbins: int, right: bool) -> Index:
             bins = x_idx._values._generate_range(  # type: ignore[union-attr]
                 start=mn, end=mx, periods=nbins + 1, freq=None, unit=unit
             )
-        else:
-            bins = np.linspace(mn, mx, nbins + 1, endpoint=True)  # type: ignore[call-overload]
-        adj = (mx - mn) * 0.001  # type: ignore[operator]  # 0.1% of the range
-        if _is_dt_or_td(x_idx.dtype):
+            adj = (mx - mn) * 0.001  # type: ignore[operator]  # 0.1% of the range
             # 0.1% of a range shorter than 1000 units truncates to zero, which
             # would leave the extreme value on the open edge of its bin
             unit = cast("TimeUnit", unit)
             adj = max(adj, Timedelta(1, unit=unit).as_unit(unit))
+        elif (
+            isinstance(mn, (float, np.floating))
+            and isinstance(mx, (float, np.floating))
+            and np.isfinite(mn)
+            and np.isfinite(mx)
+            and (mx / 2 - mn / 2) > fmax / 2
+        ):
+            bins = np.linspace(mn / 2, mx / 2, nbins + 1, endpoint=True) * 2
+            adj = mx * 0.001 - mn * 0.001
+        else:
+            bins = np.linspace(mn, mx, nbins + 1, endpoint=True)  # type: ignore[call-overload]
+            adj = (mx - mn) * 0.001  # type: ignore[operator]  # 0.1% of the range
         if right:
             edge = bins[0]
-            bins[0] -= adj
-            if bins[0] == edge:
-                # adj is smaller than the float spacing at this magnitude
-                bins[0] = np.nextafter(edge, -np.inf)
+            if isinstance(edge, (float, np.floating)) and np.isfinite(edge):
+                bins[0] = -fmax if edge < -fmax + adj else edge - adj
+                if bins[0] == edge and edge > -fmax:
+                    # adj is smaller than the float spacing at this magnitude
+                    bins[0] = np.nextafter(edge, -np.inf)
+            else:
+                bins[0] -= adj
+                if bins[0] == edge:
+                    bins[0] = np.nextafter(edge, -np.inf)
         else:
             edge = bins[-1]
-            bins[-1] += adj
-            if bins[-1] == edge:
-                bins[-1] = np.nextafter(edge, np.inf)
+            if isinstance(edge, (float, np.floating)) and np.isfinite(edge):
+                bins[-1] = fmax if edge > fmax - adj else edge + adj
+                if bins[-1] == edge and edge < fmax:
+                    bins[-1] = np.nextafter(edge, np.inf)
+            else:
+                bins[-1] += adj
+                if bins[-1] == edge:
+                    bins[-1] = np.nextafter(edge, np.inf)
 
     return Index(bins, copy=False)
 
@@ -743,6 +776,8 @@ def _round_frac(x, precision: int):
             digits = -int(np.floor(np.log10(abs(frac)))) - 1 + precision
         else:
             digits = precision
+        if frac == 0 and digits >= 0:
+            return x
         return np.around(x, digits)
 
 

@@ -334,6 +334,8 @@ def test_round_frac_just_works(x):
         (117.9998, 3, 118),
         (117.9998, 2, 118),
         (0.000123456, 2, 0.00012),
+        (-1.002e308, 3, -1.002e308),
+        (1.795203e308, 3, 1.795203e308),
     ],
 )
 def test_round_frac(val, precision, expected):
@@ -1043,3 +1045,11 @@ def test_cut_int_bins_datetime_max_in_last_bin(right, tz):
 
     result = pd.cut(ser - ser[0], 3, labels=False, right=right)
     tm.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("values", [[-1e308, 1e308], [1.797e308]])
+@pytest.mark.parametrize("right", [True, False])
+def test_cut_extreme_finite_float64_no_overflow(values, right):
+    # GH#73420
+    result = pd.cut(values, bins=2, right=right)
+    assert not result.isna().any()
