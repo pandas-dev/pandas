@@ -662,6 +662,12 @@ def read_parquet(
         options refer to the
         `remote file storage options guide <https://pandas.pydata.org/docs/user_guide/io.html?
         highlight=storage_options#reading-writing-remote-files>`_.
+
+        For ``s3://`` URLs, passing ``storage_options`` makes pandas read with
+        ``s3fs`` instead of PyArrow's S3 filesystem, which can download much
+        more data than the requested ``columns``. To set options such as
+        credentials or region while still using PyArrow, pass a
+        ``pyarrow.fs.S3FileSystem`` to ``filesystem`` instead.
     dtype_backend : {'numpy_nullable', 'pyarrow'}
         Back-end data type applied to the resultant :class:`DataFrame`
         (still experimental). If not specified, the default behavior

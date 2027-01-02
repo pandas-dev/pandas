@@ -1602,7 +1602,7 @@ of header key value mappings to the ``storage_options`` keyword argument as show
        storage_options=headers
    )
 
-All URLs which are not local files or HTTP(s) are handled by
+URLs which are not local files or HTTP(s) are generally handled by
 `fsspec`_, if installed, and its various filesystem implementations
 (including Amazon S3, Google Cloud, SSH, FTP, webHDFS...).
 Some of these implementations will require additional packages to be
@@ -1613,6 +1613,10 @@ S3 URLs require the `s3fs
 .. code-block:: python
 
    df = pd.read_json("s3://pandas-test/adatafile.json")
+
+:func:`read_parquet` and :meth:`DataFrame.to_parquet` use PyArrow's own
+filesystem when it supports the URL and ``storage_options`` is not given;
+otherwise they use ``fsspec``.
 
 When dealing with remote storage systems, you might need
 extra configuration with environment variables or config files in
