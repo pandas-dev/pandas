@@ -987,6 +987,8 @@ class Expanding(RollingAndExpandingMixin):
         bias : bool, default False
             If False, the calculations are corrected for statistical bias.
 
+            .. versionadded:: 3.2.0
+
         Returns
         -------
         Series or DataFrame
@@ -1043,6 +1045,8 @@ class Expanding(RollingAndExpandingMixin):
             Include only float, int, boolean columns.
         bias : bool, default False
             If False, the calculations are corrected for statistical bias.
+
+            .. versionadded:: 3.2.0
 
         Returns
         -------

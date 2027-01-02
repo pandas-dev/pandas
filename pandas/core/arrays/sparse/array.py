@@ -2648,6 +2648,9 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
             Exclude NA/null values. If False and NA is present, return NA.
         bias : bool, default False
             If False, the calculations are corrected for statistical bias.
+
+            .. versionadded:: 3.2.0
+
         **kwargs
             Not Used. NumPy compatibility.
 
@@ -2689,6 +2692,9 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
             Exclude NA/null values. If False and NA is present, return NA.
         bias : bool, default False
             If False, the calculations are corrected for statistical bias.
+
+            .. versionadded:: 3.2.0
+
         **kwargs
             Not Used. NumPy compatibility.
 

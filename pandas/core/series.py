@@ -10210,6 +10210,9 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             Unused.
         bias : bool, default False
             If False, the calculations are corrected for statistical bias.
+
+            .. versionadded:: 3.2.0
+
         **kwargs
             Additional keyword arguments have no effect but might be accepted for
             compatibility with NumPy. See :ref:`gotchas.numpy_kwargs` for more.
@@ -10277,6 +10280,8 @@ class Series(base.IndexOpsMixin, NDFrame):  # type: ignore[misc]
             Include only float, int, boolean columns.
         bias : bool, default False
             If False, the calculations are corrected for statistical bias.
+
+            .. versionadded:: 3.2.0
 
         **kwargs
             Additional keyword arguments have no effect but might be accepted for

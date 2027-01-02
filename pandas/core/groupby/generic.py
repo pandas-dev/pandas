@@ -1399,6 +1399,8 @@ class SeriesGroupBy(GroupBy[Series]):
         bias : bool, default False
             If False, the calculations are corrected for statistical bias.
 
+            .. versionadded:: 3.2.0
+
         **kwargs
             Additional keyword arguments to be passed to the function.
 
@@ -1499,6 +1501,8 @@ class SeriesGroupBy(GroupBy[Series]):
 
         bias : bool, default False
             If False, the calculations are corrected for statistical bias.
+
+            .. versionadded:: 3.2.0
 
         **kwargs
             Additional keyword arguments to be passed to the function.
@@ -3766,6 +3770,8 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
         bias : bool, default False
             If False, the calculations are corrected for statistical bias.
 
+            .. versionadded:: 3.2.0
+
         **kwargs
             Additional keyword arguments to be passed to the function.
 
@@ -3871,6 +3877,8 @@ class DataFrameGroupBy(GroupBy[DataFrame]):
 
         bias : bool, default False
             If False, the calculations are corrected for statistical bias.
+
+            .. versionadded:: 3.2.0
 
         **kwargs
             Additional keyword arguments to be passed to the function.
