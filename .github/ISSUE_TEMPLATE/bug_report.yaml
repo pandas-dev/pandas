@@ -54,6 +54,15 @@ body:
     validations:
       required: true
   - type: textarea
+    id: discovery
+    attributes:
+      label: How did you run into this bug?
+      description: >
+        Describe how you ran into this bug: what you were trying to do, and how the bug showed up.
+        Reports of bugs not encountered in practice are discouraged.
+    validations:
+      required: true
+  - type: textarea
     id: version
     attributes:
       label: Installed Versions
@@ -69,3 +78,12 @@ body:
         </details>
     validations:
       required: true
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Working on this issue
+      description: >
+        Please wait until the issue is assigned to you before opening a pull request.
+      options:
+        - label: >
+            I would like to work on this issue.
